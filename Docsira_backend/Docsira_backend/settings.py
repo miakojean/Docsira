@@ -89,7 +89,8 @@ INSTALLED_APPS = [
     'account',
     'Client',
     'affairs',
-    'sira'
+    'sira',
+    'licensing'
 ]
 
 REST_FRAMEWORK = {
