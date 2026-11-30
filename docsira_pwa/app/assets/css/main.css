@@ -1,0 +1,112 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:ital,wght@0,100..900;1,100..900&display=swap');
+@import "tailwindcss";
+@plugin "daisyui";
+
+*{
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Geist", sans-serif;
+  font-optical-sizing: auto;
+  scrollbar-width: 1px;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  width: 100%;
+}
+
+:root {
+  --primary-black-color: #222222;
+  --primary-color: #005792;
+  --primary-color-ligth: #325aaf;
+  --primary-color-dark: #005380;
+  --secondary-color: #7ac17a;
+  --adn-gray-color: #555555;
+  --adn-white-color: #f3f3f3;
+
+  --blues-color: #002945;
+  --blues-light-color: #002945;
+}
+
+.logo.vite:hover {
+  filter: drop-shadow(0 0 2em #747bff);
+}
+
+.logo.vue:hover {
+  filter: drop-shadow(0 0 2em #249b73);
+}
+
+.page-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  width: 100%;
+  gap: 0.75rem;
+  padding: 0.5rem;
+}
+
+/* Form UI */
+
+.form-ui {
+  padding: 1.5rem 1.2rem;
+  max-width: 400px;
+  min-height: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid #d6d6d6;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: 1px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+}
+
+.main-section {
+  padding: 1rem;
+}
+
+.main-section h4 {
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: #141212;
+  text-align: left;
+}
+
+svg {
+  font-size: 12px;
+}
+
+.main-layout h3 {
+  font-size: 1.4rem;
+  font-weight: 500;
+  color: #141212;
+  text-align: center;
+}
+
+/* About my button*/
+button{
+  padding: 0.8rem;
+  border-radius: 2px;
+}
+
+/* Typography */
+
+h1{
+  font-size: 2rem;
+  font-weight: 500;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #f6f6f6;
+    background-color: #2f2f2f;
+  }
+}

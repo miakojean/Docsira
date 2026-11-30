@@ -16,8 +16,9 @@
         { "url": "http://localhost:1420/*" },
         { "url": "https://*.trycloudflare.com/*" },
         { "url": "https://*.ngrok-free.app/*" },
-        { "url": "https://*.ngrok.app/*" },
-        { "url": "https://*.ngrok.io/*" }
+        { "url": "https://*.ngrok-free.dev/*" },
+        { "url": "https://*.ngrok.io/*" },
+        { "url": "https://*.ngrok.app/*" }
       ],
       "deny": [{ "url": "https://private.tauri.app" }]
     },
@@ -145,6 +146,7 @@
         { "url": "https://tauri.app" },
         { "url": "https://*.trycloudflare.com/*" },
         { "url": "https://*.ngrok-free.app/*" },
+        { "url": "https://*.ngrok-free.dev/*" },
         { "url": "https://*.ngrok.app/*" },
         { "url": "https://*.ngrok.io/*" },
         { "url": "custom:*" }
