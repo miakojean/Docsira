@@ -226,4 +226,3 @@ jwt_secret.txt
 *.pdf
 
 # Migrations files
-*.json

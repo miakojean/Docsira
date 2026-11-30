@@ -145,6 +145,10 @@
       "allow": [
         { "url": "https://tauri.app" },
         { "url": "https://*.trycloudflare.com/*" },
+        { "url": "https://*.ngrok-free.app/*" },
+        { "url": "https://*.ngrok-free.dev/*" },
+        { "url": "https://*.ngrok.app/*" },
+        { "url": "https://*.ngrok.io/*" },
         { "url": "custom:*" }
       ]
     }
