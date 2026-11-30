@@ -229,12 +229,14 @@ async function handleInvite(payload: { email: string; role: CollaboratorRole } |
 .main-section {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    min-height: 100%;
+    height: auto;
 }
 
 .content-container {
     padding: 2rem;
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
 }
@@ -278,5 +280,11 @@ async function handleInvite(payload: { email: string; role: CollaboratorRole } |
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 1.5rem;
+}
+
+@media (max-width: 1023px) {
+  .content-container {
+    padding: 1rem 0.75rem 2.5rem;
+  }
 }
 </style>
