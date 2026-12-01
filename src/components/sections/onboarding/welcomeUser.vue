@@ -30,9 +30,13 @@
     </div>
 
     <div class="footer">
+      <button class="btn-skip" type="button" @click="skipOnboarding">
+        Passer les étapes
+      </button>
       <button
+        type="button"
         class="btn-continue animate-step"
-        style="--step: 5"
+        style="--step: 0"
         @click="router.push('/onboarding/customer')"
       >
         Continuer
@@ -42,6 +46,12 @@
         </svg>
       </button>
     </div>
+    <OnBoardingProgress
+      :current="step"
+      :total="totalSteps"
+      :labels="stepLabels"
+      @select="goToStep"
+    />
   </section>
 </template>
 
@@ -49,20 +59,39 @@
 import mainButton from '../../buttons/mainButton.vue';
 import featuresCard from '../../cards/featuresCards.vue';
 import { useRouter } from 'vue-router';
+import OnBoardingProgress from './OnBoardingProgress.vue';
 
 export default {
   name: 'OnBoarding',
   components: {
     mainButton,
-    featuresCard
+    featuresCard,
+    OnBoardingProgress
+  },
+  props: {
+    step: { type: Number, default: 1 },
+    totalSteps: { type: Number, default: 4 },
+    stepLabels: {
+      type: Array,
+      default: () => ['Bienvenue', 'Collaborateurs', 'Clients', 'Dossiers']
+    }
   },
   emits: ['continue'],
   setup(){
-    
     const router = useRouter();
+    const stepRoutes = [
+      '/onboarding',
+      '/onboarding/customer',
+      '/onboarding/clients',
+      '/onboarding/affairs'
+    ];
+    const goToStep = (step) => router.push(stepRoutes[step - 1] || '/dashboard');
+    const skipOnboarding = () => router.push('/dashboard');
 
     return{
-        router
+        router,
+        goToStep,
+        skipOnboarding
     }
   }
 }
@@ -121,9 +150,26 @@ export default {
 .footer {
   width: 100%;
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   padding: 0.5rem 1.25rem;
+}
+
+.btn-skip {
+  background: transparent;
+  color: var(--primary-color, #0c306c);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-skip:hover {
+  background: #f1f5f9;
 }
 
 .btn-continue {

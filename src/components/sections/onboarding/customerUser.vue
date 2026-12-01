@@ -1,20 +1,5 @@
 <template>
   <section class="on-boarding">
-    <!-- Fond animé conservé du design system -->
-    <div class="bg" aria-hidden="true">
-      <span class="blob blob-1"></span>
-      <span class="blob blob-2"></span>
-    </div>
-
-    <header class="progress-header">
-      <OnBoardingProgress
-        class="progress"
-        :current="step"
-        :total="totalSteps"
-        :labels="stepLabels"
-        @select="$emit('go-to', $event)"
-      />
-    </header>
 
     <div class="content">
       <!-- Colonne Gauche : Hub Collaboratif Interactif (CustomUser) -->
@@ -190,9 +175,29 @@
 
         <div class="card-footer">
           <button
+            class="btn-prev animate-step"
+            style="--step: 7"
+            @click="router.push('/onboarding')"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 15.75 3 12m0 0 3.75-3.75M3 12h18" />
+            </svg>
+            précédent
+          </button>
+
+            <button
+              class="btn-prev animate-step"
+              style="--step: 0"
+              type="button"
+              @click="skipOnboarding"
+            >
+              Passer les étapes
+            </button>
+
+          <button
             class="btn-continue animate-step"
             style="--step: 7"
-            @click="$emit('continue')"
+              @click="router.push('/onboarding/clients')"
           >
             Continuer
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -201,72 +206,87 @@
             </svg>
           </button>
         </div>
+        <on-boarding-progress
+          :current="step"
+          :total="totalSteps"
+          :labels="stepLabels"
+          @select="goToStep"
+        />
       </div>
     </div>
   </section>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 import OnBoardingProgress from './OnBoardingProgress.vue';
 
-export default {
-  name: 'CustomUserOnBoarding',
-  components: { OnBoardingProgress },
-  props: {
-    step: { type: Number, default: 2 },
-    totalSteps: { type: Number, default: 4 },
-    stepLabels: {
-      type: Array,
-      default: () => ['Bienvenue', 'Collaborateurs', 'Clients', 'Dossiers']
-    }
-  },
-  emits: ['continue', 'go-to'],
-  data() {
-    return {
-      activeIndex: null,
-      features: [
-        {
-          title: 'Ajouter un collaborateur',
-          text: "Enregistrez de nouveaux membres d'équipe en quelques secondes.",
-          theme: 'theme-blue',
-          paths: [
-            'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
-            'M19 8v6',
-            'M22 11h-6'
-          ],
-          circle: { cx: 9, cy: 7, r: 4 }
-        },
-        {
-          title: 'Définir les rôles & accès',
-          text: 'Attribuez des rôles sur mesure (Admin, Collaborateur, etc.).',
-          theme: 'theme-purple',
-          paths: [
-            'm15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4',
-            'm21 2-9.6 9.6'
-          ],
-          circle: { cx: 7.5, cy: 15.5, r: 5.5 }
-        },
-        {
-          title: "Suivre l'activité",
-          text: 'Visualisez les actions et modifications en temps réel sur les dossiers.',
-          theme: 'theme-green',
-          paths: [
-            'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8',
-            'M3 3v5h5',
-            'M12 7v5l4 2'
-          ]
-        },
-        {
-          title: 'Gérer les statuts & archivage',
-          text: 'Activez ou désactivez des comptes pour libérer des sièges de licence.',
-          theme: 'theme-amber',
-          rect: { x: 2, y: 6, w: 20, h: 12, rx: 6 },
-          circle: { cx: 16, cy: 12, r: 2 }
-        }
-      ]
-    };
+const props = defineProps({
+  step: { type: Number, default: 2 },
+  totalSteps: { type: Number, default: 4 },
+  stepLabels: {
+    type: Array,
+    default: () => ['Bienvenue', 'Collaborateurs', 'Clients', 'Dossiers']
   }
-};
+});
+
+const emit = defineEmits(['continue', 'go-to']);
+
+const router = useRouter();
+const stepRoutes = [
+  '/onboarding',
+  '/onboarding/customer',
+  '/onboarding/clients',
+  '/onboarding/affairs'
+];
+const goToStep = (step) => router.push(stepRoutes[step - 1] || '/dashboard');
+const skipOnboarding = () => router.push('/dashboard');
+
+const activeIndex = ref(null);
+
+const features = ref([
+  {
+    title: 'Ajouter un collaborateur',
+    text: "Enregistrez de nouveaux membres d'équipe en quelques secondes.",
+    theme: 'theme-blue',
+    paths: [
+      'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
+      'M19 8v6',
+      'M22 11h-6'
+    ],
+    circle: { cx: 9, cy: 7, r: 4 }
+  },
+  {
+    title: 'Définir les rôles & accès',
+    text: 'Attribuez des rôles sur mesure (Admin, Collaborateur, etc.).',
+    theme: 'theme-purple',
+    paths: [
+      'm15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4',
+      'm21 2-9.6 9.6'
+    ],
+    circle: { cx: 7.5, cy: 15.5, r: 5.5 }
+  },
+  {
+    title: "Suivre l'activité",
+    text: 'Visualisez les actions et modifications en temps réel sur les dossiers.',
+    theme: 'theme-green',
+    paths: [
+      'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8',
+      'M3 3v5h5',
+      'M12 7v5l4 2'
+    ]
+  },
+  {
+    title: 'Gérer les statuts & archivage',
+    text: 'Activez ou désactivez des comptes pour libérer des sièges de licence.',
+    theme: 'theme-amber',
+    rect: { x: 2, y: 6, w: 20, h: 12, rx: 6 },
+    circle: { cx: 16, cy: 12, r: 2 }
+  }
+]);
+
+
 </script>
 
 <style scoped>
@@ -279,7 +299,6 @@ export default {
   min-height: 100%;
   height: 100%;
   width: 100%;
-  position: relative;
   isolation: isolate;
   background: var(--adn-white-color, #f8fafc);
   padding: 1.5rem 2.25rem 1.75rem;
@@ -300,7 +319,6 @@ export default {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(160deg, #ffffff 0%, var(--adn-white-color, #f4f7fb) 100%);
 }
 
 .blob {
@@ -311,21 +329,6 @@ export default {
   filter: blur(85px);
   opacity: 0.35;
   will-change: transform;
-}
-
-.blob-1 {
-  top: -16vmax;
-  left: -16vmax;
-  background: var(--primary-color, #0c306c);
-  animation: driftBlue 18s ease-in-out infinite alternate;
-}
-
-.blob-2 {
-  bottom: -16vmax;
-  right: -16vmax;
-  background: var(--secondary-color, #4f46e5);
-  opacity: 0.28;
-  animation: driftGreen 22s ease-in-out infinite alternate;
 }
 
 @keyframes driftBlue {
@@ -344,7 +347,14 @@ export default {
   flex-shrink: 0;
   display: flex;
   justify-content: center;
-  padding-top: 0.25rem;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0.55rem 0.75rem;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #dbe3ee;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box;
 }
 
 .progress {
@@ -605,17 +615,16 @@ export default {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgb(255, 255, 255);
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(226, 232, 240, 0.95);
   border-radius: 22px;
   padding: 1.75rem 2rem;
   box-shadow: 0 20px 45px -15px rgba(12, 48, 108, 0.08);
 }
 
 .text-header h3 {
-  font-size: 1.85rem;
-  font-weight: 700;
+  font-size: 1.2rem;
+  font-weight: 500;
   color: var(--primary-black-color, #0f172a);
   margin: 0 0 0.4rem 0;
   letter-spacing: -0.025em;
@@ -623,7 +632,7 @@ export default {
 }
 
 .text-header .lead {
-  font-size: 0.98rem;
+  font-size: 0.8rem;
   font-weight: 400;
   color: #475569;
   margin: 0 0 1.15rem 0;
@@ -676,14 +685,14 @@ export default {
 
 .feature-copy h4 {
   margin: 0 0 0.15rem 0;
-  font-size: 0.95rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--primary-black-color, #0f172a);
 }
 
 .feature-copy p {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.7rem;
   line-height: 1.4;
   color: #64748b;
 }
@@ -691,9 +700,23 @@ export default {
 /* ---------- Footer & CTA ---------- */
 .card-footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
   margin-top: 1.25rem;
+}
+
+.btn-prev{
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: #f4f3f9;
+  color: var(--primary-color);
+  border-radius: 10px;
+  padding: 0.75rem 1.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .btn-continue {
@@ -727,12 +750,6 @@ export default {
 .btn-continue:focus-visible {
   outline: 2px solid var(--primary-color, #0c306c);
   outline-offset: 3px;
-}
-
-.btn-continue.animate-step {
-  animation:
-    fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--step, 5) * var(--stagger-delay)) forwards,
-    floatIdle 2.5s ease-in-out calc(var(--step, 5) * var(--stagger-delay) + 0.65s) infinite;
 }
 
 @keyframes floatIdle {

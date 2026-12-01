@@ -26,8 +26,10 @@ const routes: RouteRecordRaw[] = [
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 
   // Onboarding visite
-  {path: '/onboarding', component:()=>import('../components/sections/onboarding/welcomeUser.vue'), name:'onboarding'},
-  {path: '/onboarding/customer', component:()=>import('../components/sections/onboarding/customerUser.vue')}
+  { path: '/onboarding', component: () => import('../components/sections/onboarding/welcomeUser.vue'), name: 'onboarding' },
+  { path: '/onboarding/customer', component: () => import('../components/sections/onboarding/customerUser.vue') },
+  { path: '/onboarding/clients', component: () => import('../components/sections/onboarding/clientShowing.vue'), name: 'onboardingClients' },
+  { path: '/onboarding/affairs', component: () => import('../components/sections/onboarding/affairShowing.vue') }
 ]
 
 export const router = createRouter({
