@@ -43,6 +43,15 @@
 
     <div v-else class="empty-area">
       <emptyCards
+        v-if="!isOnline"
+        title="Dossiers archivés"
+        mainText="Vous n'êtes pas connecté à internet"
+        subtitle="Vérifiez votre connexion internet et réessayez."
+        :showAddButton="false"
+        :isOffline="true"
+      />
+      <emptyCards
+        v-else
         title="Dossiers archivés"
         mainText="Aucun dossier archivé."
         subtitle="Vos dossiers archivés apparaîtront ici."
@@ -104,6 +113,9 @@ import SuccesModale from '../../modale/succesModale.vue';
 import { useClientDossierStore, type Dossier } from '../../../stores/dossierStore';
 import { useAuthStore } from '../../../stores/authStore';
 import { sortDossiers } from '../../../helpers/dossierSort';
+import { useNetworkStatus } from '../../../services/network';
+
+const { isOnline } = useNetworkStatus();
 
 const props = withDefaults(
   defineProps<{

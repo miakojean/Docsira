@@ -14,7 +14,11 @@
 
             <!-- Cercle gris en fond d'illustration (optionnel mais fidèle à l'image) -->
             <div class="illustration-wrapper">
-                <img src="../../assets/assets/svg/undraw_drag-to-add_8zdg.svg" alt="Aucun collaborateur" class="empty-illustration">
+                <img
+                    :src="isOffline ? offlineIllustration : defaultIllustration"
+                    :alt="isOffline ? 'Pas de connexion internet' : title"
+                    class="empty-illustration"
+                >
             </div>
 
             <!-- Hiérarchie des textes (Sombre puis Clair) -->
@@ -36,6 +40,9 @@
 </template>
 
 <script setup lang="ts">
+import defaultIllustration from '../../assets/assets/svg/undraw_drag-to-add_8zdg.svg';
+import offlineIllustration from '../../assets/assets/svg/undraw_no-signal_nqfa.svg';
+
 // Utilisation de script setup pour moderniser le composant
 const emit = defineEmits(['add']);
 withDefaults(
@@ -44,14 +51,16 @@ withDefaults(
         mainText?: string,
         subtitle?: string,
         btnLabel?: string,
-        showAddButton?: boolean
+        showAddButton?: boolean,
+        isOffline?: boolean
     }>(),
     {
         title: "Mes collaborateurs",
         mainText: "Vous n'avez aucun collaborateur.",
         subtitle: "N'hésitez pas à en inviter un.",
         btnLabel: "Ajouter un collaborateur",
-        showAddButton: true
+        showAddButton: true,
+        isOffline: false
     }
 )
 </script>

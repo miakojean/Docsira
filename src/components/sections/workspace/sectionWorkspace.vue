@@ -83,6 +83,15 @@
 
     <div v-else class="h-full w-full flex justify-center items-center">
       <emptyCards
+        v-if="!isOnline"
+        title="Workspace"
+        mainText="Vous n'êtes pas connecté à internet"
+        subtitle="Vérifiez votre connexion internet et réessayez."
+        :showAddButton="false"
+        :isOffline="true"
+      />
+      <emptyCards
+        v-else
         title="Workspace"
         mainText="Vous n'avez aucun dossier."
         subtitle="Créez votre premier dossier pour commencer à travailler."
@@ -170,12 +179,14 @@ import { useClientDossierStore, type AffairShareLink, type Dossier } from '../..
 import { useAuthStore } from '../../../stores/authStore';
 import { useTutorialStore } from '../../../stores/tutorialStore';
 import { DOSSIER_STATUT_OPTIONS, DOSSIER_SORT_OPTIONS, sortDossiers } from '../../../helpers/dossierSort';
+import { useNetworkStatus } from '../../../services/network';
 
 const store = useClientDossierStore();
 const authStore = useAuthStore();
 const tutorialStore = useTutorialStore();
 const router = useRouter();
 const route = useRoute();
+const { isOnline } = useNetworkStatus();
 
 const isAddOpen = ref(false);
 const isSuccess = ref(false);

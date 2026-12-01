@@ -1,11 +1,46 @@
+import { readonly, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 
-export function checkConnection(): Promise<boolean> {
-  if ("__TAURI_INTERNALS__" in window) {
-    return invoke<boolean>("is_online");
-  }
+const isOnlineState = ref<boolean>(
+  typeof navigator !== "undefined" ? navigator.onLine : true,
+);
 
-  return Promise.resolve(navigator.onLine);
+let listenersRegistered = false;
+
+function ensureBrowserListeners() {
+  if (listenersRegistered || typeof window === "undefined") return;
+  listenersRegistered = true;
+  window.addEventListener("online", () => {
+    void checkConnection();
+  });
+  window.addEventListener("offline", () => {
+    isOnlineState.value = false;
+  });
+}
+
+export async function checkConnection(): Promise<boolean> {
+  ensureBrowserListeners();
+  let online: boolean;
+  if ("__TAURI_INTERNALS__" in window) {
+    try {
+      online = await invoke<boolean>("is_online");
+    } catch {
+      online = typeof navigator !== "undefined" ? navigator.onLine : true;
+    }
+  } else {
+    online = typeof navigator !== "undefined" ? navigator.onLine : true;
+  }
+  isOnlineState.value = online;
+  return online;
+}
+
+export function useNetworkStatus() {
+  ensureBrowserListeners();
+  void checkConnection();
+  return {
+    isOnline: readonly(isOnlineState),
+    refreshConnection: checkConnection,
+  };
 }
 
 export function watchConnection(

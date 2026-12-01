@@ -40,6 +40,15 @@
 
     <div v-else class="empty-area">
       <emptyCards
+        v-if="!isOnline"
+        title="Clients archivés"
+        mainText="Vous n'êtes pas connecté à internet"
+        subtitle="Vérifiez votre connexion internet et réessayez."
+        :showAddButton="false"
+        :isOffline="true"
+      />
+      <emptyCards
+        v-else
         title="Clients archivés"
         mainText="Aucun client archivé."
         subtitle="Vos fiches clients archivées apparaîtront ici."
@@ -106,6 +115,9 @@ import deleteModale from '../../modale/deleteModale.vue';
 import SuccesModale from '../../modale/succesModale.vue';
 import { useClientStore } from '../../../stores/clientStore';
 import { useAuthStore } from '../../../stores/authStore';
+import { useNetworkStatus } from '../../../services/network';
+
+const { isOnline } = useNetworkStatus();
 
 const props = withDefaults(
   defineProps<{

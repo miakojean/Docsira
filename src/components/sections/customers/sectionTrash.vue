@@ -88,6 +88,15 @@
 
       <div v-else class="state-center">
         <emptyCards
+          v-if="!isOnline"
+          title="Corbeille — Dossiers"
+          mainText="Vous n'êtes pas connecté à internet"
+          subtitle="Vérifiez votre connexion internet et réessayez."
+          :showAddButton="false"
+          :isOffline="true"
+        />
+        <emptyCards
+          v-else
           title="Corbeille — Dossiers"
           mainText="Aucun dossier dans la corbeille."
           subtitle="Les dossiers supprimés apparaîtront ici."
@@ -164,6 +173,15 @@
 
       <div v-else class="state-center">
         <emptyCards
+          v-if="!isOnline"
+          title="Corbeille — Documents"
+          mainText="Vous n'êtes pas connecté à internet"
+          subtitle="Vérifiez votre connexion internet et réessayez."
+          :showAddButton="false"
+          :isOffline="true"
+        />
+        <emptyCards
+          v-else
           title="Corbeille — Documents"
           mainText="Aucun document dans la corbeille."
           subtitle="Les documents supprimés apparaîtront ici."
@@ -238,6 +256,15 @@
 
       <div v-else class="state-center">
         <emptyCards
+          v-if="!isOnline"
+          title="Corbeille — Clients"
+          mainText="Vous n'êtes pas connecté à internet"
+          subtitle="Vérifiez votre connexion internet et réessayez."
+          :showAddButton="false"
+          :isOffline="true"
+        />
+        <emptyCards
+          v-else
           title="Corbeille — Clients"
           mainText="Aucun client dans la corbeille."
           subtitle="Aucun client n'a été supprimé."
@@ -351,6 +378,7 @@ import { useDocumentStore, type DossierDocument } from '../../../stores/document
 import { useAuthStore } from '../../../stores/authStore';
 import { getSiraCategoryMeta } from '../../../stores/siraStore';
 import { DOCUMENT_MIME_BY_EXT } from '../../../helpers/documentFormats';
+import { useNetworkStatus } from '../../../services/network';
 
 type TrashCategory = 'dossiers' | 'documents' | 'clients';
 type TrashItemKind = 'dossier' | 'document' | 'client';
@@ -361,6 +389,7 @@ const clientStore = useClientStore();
 const dossierStore = useClientDossierStore();
 const docStore = useDocumentStore();
 const authStore = useAuthStore();
+const { isOnline } = useNetworkStatus();
 
 const activeCategory = ref<TrashCategory>('dossiers');
 const searchQuery = ref('');

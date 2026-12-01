@@ -1,27 +1,28 @@
 <template>
   <section class="main-section w-full flex flex-col justify-center items-center gap-4">
+    <div class="search">
+      <h3>Bienvenue {{ authStore.user?.username }}, très ravi de vous revoir.</h3>
 
-    <h3>Bienvenue {{ authStore.user?.username }}, très ravi de vous revoir.</h3>
-
-    <BaseInput placeholder="Trouver votre dossier/client">
-      <template #prepend>
-        <div class="search-icon-wrapper">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke-width="1.5"
-            stroke="currentColor"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
-            />
-          </svg>
-        </div>
-      </template>
-    </BaseInput>
+      <BaseInput placeholder="Trouver votre dossier/client">
+        <template #prepend>
+          <div class="search-icon-wrapper">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke-width="1.5"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
+              />
+            </svg>
+          </div>
+        </template>
+      </BaseInput>
+    </div>
 
     <div class="actions" data-tour="dashboard-cards">
       <features-card
@@ -76,6 +77,13 @@ onMounted(async () => {
   min-height: 0;
   width: 100%;
   overflow-y: auto;
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 3rem;
 }
 
 .search-icon-wrapper {
