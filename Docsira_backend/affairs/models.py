@@ -712,3 +712,57 @@ class AffairCommentRead(models.Model):
 
     def __str__(self):
         return f"Lecture {self.user} / {self.affair.reference_affair}"
+
+
+class DashboardDeadline(models.Model):
+    """Échéance / deadline fixée sur le calendrier du tableau de bord d'un cabinet."""
+
+    PRIORITE_CHOICES = Affair.PRIORITE_CHOICES
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    firm = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name='dashboard_deadlines',
+        verbose_name=_("Cabinet"),
+    )
+    affair = models.ForeignKey(
+        Affair,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='deadlines',
+        verbose_name=_("Dossier associé"),
+    )
+    created_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_deadlines',
+        verbose_name=_("Créé par"),
+    )
+    title = models.CharField(_("Titre"), max_length=200)
+    description = models.TextField(_("Description"), blank=True)
+    due_date = models.DateField(_("Date d'échéance"))
+    due_time = models.TimeField(_("Heure d'échéance"), null=True, blank=True)
+    priority = models.CharField(
+        _("Priorité"),
+        max_length=10,
+        choices=PRIORITE_CHOICES,
+        default='NORMALE',
+    )
+    is_completed = models.BooleanField(_("Terminée"), default=False)
+    created_at = models.DateTimeField(_("Date de création"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Dernière modification"), auto_now=True)
+
+    class Meta:
+        ordering = ['due_date', 'due_time', 'created_at']
+        verbose_name = _("Échéance")
+        verbose_name_plural = _("Échéances")
+        indexes = [
+            models.Index(fields=['firm', 'due_date']),
+        ]
+
+    def __str__(self):
+        return f"{self.due_date} - {self.title}"

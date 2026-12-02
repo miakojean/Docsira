@@ -5,7 +5,7 @@ import os
 import zipfile
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import F, Prefetch
+from django.db.models import Count, F, Prefetch, Q
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework.views import APIView
@@ -19,6 +19,7 @@ from .serializers import (
     AffairCommentSerializer,
     AffairSerializer,
     AffairShareLinkSerializer,
+    DashboardDeadlineSerializer,
     DocumentSerializer,
     DocumentShareLinkSerializer,
 )
@@ -27,11 +28,14 @@ from .models import (
     AffairComment,
     AffairCommentRead,
     AffairShareLink,
+    DashboardDeadline,
     Document,
     DocumentShareLink,
     get_user_display_name,
     resolve_document_file_path,
 )
+from Client.models import Client
+from account.models import Collaborator, CustomUser
 from account.permissions import IsFirmEditorOrReadOnly, is_firm_admin
 from sira.models import SiraFolderHistory
 
@@ -1187,3 +1191,275 @@ class PublicAffairShareView(APIView):
             as_attachment=True,
             filename=f"{safe_ref}.zip",
         )
+
+
+_FRENCH_MONTHS_SHORT = [
+    '', 'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
+    'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc',
+]
+
+
+def _client_display_name(client):
+    if not client:
+        return ''
+    if client.type_client == 'PERSONNE_MORALE':
+        return client.raison_sociale or client.reference_client
+    return f"{client.nom} {client.prenoms}".strip() or client.reference_client
+
+
+class DashboardStatsView(BaseFirmView):
+    """Agrège en une requête les statistiques métier affichées sur le tableau de bord."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        firm = self.get_firm(request.user)
+        now = timezone.now()
+        today = timezone.localdate()
+        thirty_days_ago_dt = now - timedelta(days=30)
+        thirty_days_ago_date = today - timedelta(days=30)
+
+        collaborator_users = list(
+            CustomUser.objects.filter(collaborator_profile__main_account=firm)
+        )
+        firm_users = [firm, *collaborator_users]
+
+        dossiers_qs = Affair.objects.filter(firm=firm, is_deleted=False)
+        total_dossiers = dossiers_qs.count()
+        completed_filter = Q(statut__in=['TERMINE', 'CLOTURE']) | Q(progression__gte=100)
+        completed_dossiers = dossiers_qs.filter(completed_filter).count()
+        completed_percentage = (
+            round((completed_dossiers / total_dossiers) * 100) if total_dossiers > 0 else 0
+        )
+
+        archived_dossiers = dossiers_qs.filter(is_archived=True).count()
+        archived_percentage = (
+            round((archived_dossiers / total_dossiers) * 100) if total_dossiers > 0 else 0
+        )
+        active_dossiers = (
+            dossiers_qs.filter(is_archived=False)
+            .exclude(completed_filter | Q(statut='ANNULE'))
+            .count()
+        )
+
+        new_dossiers_count = dossiers_qs.filter(
+            creation_date__gte=thirty_days_ago_date
+        ).count()
+
+        # Série mensuelle sur les 6 derniers mois (créés, terminés, archivés)
+        current_month_idx = today.year * 12 + (today.month - 1)
+        monthly_buckets = {}
+        monthly_activity = []
+        for offset in range(5, -1, -1):
+            yr, mo0 = divmod(current_month_idx - offset, 12)
+            mo = mo0 + 1
+            key = f"{yr:04d}-{mo:02d}"
+            bucket = {
+                'key': key,
+                'label': _FRENCH_MONTHS_SHORT[mo],
+                'created': 0,
+                'completed': 0,
+                'archived': 0,
+            }
+            monthly_buckets[key] = bucket
+            monthly_activity.append(bucket)
+
+        for affair in dossiers_qs.only(
+            'creation_date',
+            'termination_date',
+            'last_activiation_date',
+            'statut',
+            'progression',
+            'is_archived',
+        ):
+            if affair.creation_date:
+                ckey = affair.creation_date.strftime('%Y-%m')
+                if ckey in monthly_buckets:
+                    monthly_buckets[ckey]['created'] += 1
+
+            is_done = affair.statut in ('TERMINE', 'CLOTURE') or (affair.progression or 0) >= 100
+            if is_done:
+                done_date = affair.termination_date or affair.creation_date
+                if done_date:
+                    dkey = done_date.strftime('%Y-%m')
+                    if dkey in monthly_buckets:
+                        monthly_buckets[dkey]['completed'] += 1
+
+            if affair.is_archived:
+                arch_date = (
+                    timezone.localdate(affair.last_activiation_date)
+                    if affair.last_activiation_date
+                    else affair.creation_date
+                )
+                if arch_date:
+                    akey = arch_date.strftime('%Y-%m')
+                    if akey in monthly_buckets:
+                        monthly_buckets[akey]['archived'] += 1
+
+        clients_qs = Client.objects.filter(
+            charge_de_clientele__in=firm_users,
+            is_deleted=False,
+        )
+        total_clients = clients_qs.count()
+        new_clients_count = clients_qs.filter(
+            date_creation__gte=thirty_days_ago_dt
+        ).count()
+
+        recent_clients = [
+            {
+                'id': str(client.id),
+                'nom_complet': _client_display_name(client),
+                'type_client': client.type_client,
+                'reference_client': client.reference_client,
+                'date_creation': client.date_creation,
+            }
+            for client in clients_qs.order_by('-date_creation')[:4]
+        ]
+
+        total_collaborators = Collaborator.objects.filter(main_account=firm).count()
+
+        active_docs_qs = Document.objects.filter(
+            affair__firm=firm,
+            affair__is_deleted=False,
+            is_deleted=False,
+        )
+        total_documents = active_docs_qs.count()
+        documents_in_progress = active_docs_qs.filter(
+            affair__is_archived=False,
+        ).exclude(
+            affair__statut__in=['TERMINE', 'CLOTURE', 'ANNULE']
+        ).count()
+
+        recent_affairs = (
+            dossiers_qs.filter(is_archived=False)
+            .select_related('client')
+            .annotate(
+                active_docs_count=Count('documents', filter=Q(documents__is_deleted=False))
+            )
+            .order_by('-last_activiation_date')[:6]
+        )
+
+        recent_dossiers = [
+            {
+                'id': str(affair.id),
+                'reference_affair': affair.reference_affair,
+                'title': affair.title,
+                'statut': affair.statut,
+                'priority': affair.priority,
+                'progression': affair.progression,
+                'client_name': _client_display_name(affair.client),
+                'documents_count': affair.active_docs_count,
+                'last_activiation_date': affair.last_activiation_date,
+                'creation_date': affair.creation_date,
+            }
+            for affair in recent_affairs
+        ]
+
+        return Response(
+            {
+                'total_dossiers': total_dossiers,
+                'completed_dossiers': completed_dossiers,
+                'completed_percentage': completed_percentage,
+                'archived_dossiers': archived_dossiers,
+                'archived_percentage': archived_percentage,
+                'active_dossiers': active_dossiers,
+                'total_clients': total_clients,
+                'total_collaborators': total_collaborators,
+                'documents_in_progress': documents_in_progress,
+                'total_documents': total_documents,
+                'new_dossiers_count': new_dossiers_count,
+                'new_clients_count': new_clients_count,
+                'monthly_activity': monthly_activity,
+                'recent_dossiers': recent_dossiers,
+                'recent_clients': recent_clients,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class DashboardDeadlineListView(BaseFirmView):
+    """Liste et crée les deadlines du calendrier du tableau de bord."""
+
+    permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
+
+    def get(self, request):
+        firm = self.get_firm(request.user)
+        queryset = DashboardDeadline.objects.filter(firm=firm).select_related(
+            'affair', 'created_by'
+        )
+        month = request.query_params.get('month')
+        if month and len(month) == 7 and '-' in month:
+            parts = month.split('-')
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                queryset = queryset.filter(
+                    due_date__year=int(parts[0]),
+                    due_date__month=int(parts[1]),
+                )
+        serializer = DashboardDeadlineSerializer(queryset, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        firm = self.get_firm(request.user)
+        serializer = DashboardDeadlineSerializer(
+            data=request.data,
+            context={'request': request},
+        )
+        if not serializer.is_valid():
+            return Response(
+                {'error': _extract_first_error(serializer.errors)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        deadline = serializer.save(firm=firm, created_by=request.user)
+        return Response(
+            DashboardDeadlineSerializer(deadline).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DashboardDeadlineDetailView(BaseFirmView):
+    """Met à jour ou supprime une deadline du tableau de bord."""
+
+    permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
+
+    def _get_deadline(self, firm, deadline_id):
+        return (
+            DashboardDeadline.objects.filter(id=deadline_id, firm=firm)
+            .select_related('affair', 'created_by')
+            .first()
+        )
+
+    def patch(self, request, deadline_id):
+        firm = self.get_firm(request.user)
+        deadline = self._get_deadline(firm, deadline_id)
+        if not deadline:
+            return Response(
+                {'error': "Échéance introuvable."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        serializer = DashboardDeadlineSerializer(
+            deadline,
+            data=request.data,
+            partial=True,
+            context={'request': request},
+        )
+        if not serializer.is_valid():
+            return Response(
+                {'error': _extract_first_error(serializer.errors)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        updated = serializer.save()
+        return Response(
+            DashboardDeadlineSerializer(updated).data,
+            status=status.HTTP_200_OK,
+        )
+
+    def delete(self, request, deadline_id):
+        firm = self.get_firm(request.user)
+        deadline = self._get_deadline(firm, deadline_id)
+        if not deadline:
+            return Response(
+                {'error': "Échéance introuvable."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        deadline.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

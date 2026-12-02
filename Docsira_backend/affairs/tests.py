@@ -11,7 +11,7 @@ from rest_framework.test import APITestCase
 
 from Client.models import Client as ClientModel
 from account.models import Collaborator, CustomUser
-from .models import Affair, AffairComment, Document
+from .models import Affair, AffairComment, DashboardDeadline, Document
 
 
 class AffairDocumentsApiTests(APITestCase):
@@ -769,3 +769,143 @@ class SecurityAndCleanupTests(APITestCase):
 			perm_del = self.client.delete(reverse("document-permanent-delete", kwargs={"document_id": doc.pk}))
 		self.assertEqual(perm_del.status_code, 200)
 		self.assertFalse(os.path.isfile(disk_path))
+
+
+class DashboardApiTests(APITestCase):
+    def setUp(self):
+        self.media_directory = tempfile.TemporaryDirectory()
+        media_settings = override_settings(MEDIA_ROOT=self.media_directory.name)
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+        self.addCleanup(self.media_directory.cleanup)
+
+        self.firm_a = CustomUser.objects.create_user(username="dash-firm-a", password="pw")
+        self.firm_b = CustomUser.objects.create_user(username="dash-firm-b", password="pw")
+
+        self.collab_viewer_user = CustomUser.objects.create_user(
+            username="dash-viewer",
+            email="dash-viewer@example.com",
+            password="pw",
+            account_type="collaborator",
+        )
+        self.collab_viewer = Collaborator.objects.create(
+            main_account=self.firm_a,
+            user=self.collab_viewer_user,
+            role="viewer",
+        )
+
+        self.client_a = ClientModel.objects.create(
+            type_client="PERSONNE_PHYSIQUE",
+            nom="Kouame",
+            prenoms="Jean",
+            telephone_1="0701020304",
+            charge_de_clientele=self.firm_a,
+        )
+        self.client_b = ClientModel.objects.create(
+            type_client="PERSONNE_PHYSIQUE",
+            nom="Autre",
+            prenoms="Cabinet",
+            telephone_1="0705060708",
+            charge_de_clientele=self.firm_b,
+        )
+
+        self.affair_done = Affair.objects.create(
+            title="Dossier Clôturé",
+            type_affair="AUTRE",
+            firm=self.firm_a,
+            client=self.client_a,
+            statut="TERMINE",
+        )
+        self.affair_active = Affair.objects.create(
+            title="Dossier En Cours",
+            type_affair="AUTRE",
+            firm=self.firm_a,
+            client=self.client_a,
+            statut="EN_COURS",
+        )
+        self.affair_archived = Affair.objects.create(
+            title="Dossier Archivé",
+            type_affair="AUTRE",
+            firm=self.firm_a,
+            client=self.client_a,
+            statut="EN_COURS",
+            is_archived=True,
+        )
+        Document.objects.create(
+            affair=self.affair_active,
+            title="Piece active.pdf",
+            file=SimpleUploadedFile("piece_active.pdf", b"%PDF-1.4 ok", content_type="application/pdf"),
+            category="IDENTIFICATION",
+        )
+        Document.objects.create(
+            affair=self.affair_done,
+            title="Piece cloturee.pdf",
+            file=SimpleUploadedFile("piece_cloturee.pdf", b"%PDF-1.4 done", content_type="application/pdf"),
+            category="CLOTURE",
+        )
+
+    def test_dashboard_stats_returns_firm_metrics(self):
+        self.client.force_authenticate(user=self.firm_a)
+        resp = self.client.get(reverse("dashboard-stats"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["total_dossiers"], 3)
+        self.assertEqual(resp.data["completed_dossiers"], 1)
+        self.assertEqual(resp.data["completed_percentage"], 33)
+        self.assertEqual(resp.data["archived_dossiers"], 1)
+        self.assertEqual(resp.data["archived_percentage"], 33)
+        self.assertEqual(resp.data["active_dossiers"], 1)
+        self.assertEqual(resp.data["total_clients"], 1)
+        self.assertEqual(resp.data["total_collaborators"], 1)
+        self.assertEqual(resp.data["documents_in_progress"], 1)
+        self.assertEqual(resp.data["total_documents"], 2)
+        self.assertEqual(resp.data["new_dossiers_count"], 3)
+        self.assertEqual(resp.data["new_clients_count"], 1)
+        self.assertEqual(len(resp.data["monthly_activity"]), 6)
+        self.assertEqual(len(resp.data["recent_dossiers"]), 2)
+        self.assertEqual(len(resp.data["recent_clients"]), 1)
+
+    def test_deadlines_crud_isolation_and_viewer_restriction(self):
+        url = reverse("dashboard-deadlines")
+        self.client.force_authenticate(user=self.firm_a)
+
+        create_resp = self.client.post(
+            url,
+            {
+                "title": "Dépôt greffe",
+                "due_date": "2026-12-18",
+                "due_time": "09:30",
+                "priority": "HAUTE",
+                "affair_id": str(self.affair_active.id),
+            },
+            format="json",
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        deadline_id = create_resp.data["id"]
+        self.assertEqual(create_resp.data["affair_title"], "Dossier En Cours")
+
+        list_resp = self.client.get(f"{url}?month=2026-12")
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertEqual(len(list_resp.data), 1)
+
+        detail_url = reverse("dashboard-deadline-detail", kwargs={"deadline_id": deadline_id})
+        patch_resp = self.client.patch(detail_url, {"is_completed": True}, format="json")
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertTrue(patch_resp.data["is_completed"])
+
+        # Isolation : firm_b ne voit ni ne modifie les deadlines de firm_a
+        self.client.force_authenticate(user=self.firm_b)
+        self.assertEqual(len(self.client.get(url).data), 0)
+        self.assertEqual(self.client.patch(detail_url, {"title": "Piratage"}, format="json").status_code, 404)
+
+        # Lecteur : lecture OK, écriture bloquée (403)
+        self.client.force_authenticate(user=self.collab_viewer_user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(
+            self.client.post(url, {"title": "Test", "due_date": "2026-12-20"}, format="json").status_code,
+            403,
+        )
+
+        # Suppression par firm_a
+        self.client.force_authenticate(user=self.firm_a)
+        self.assertEqual(self.client.delete(detail_url).status_code, 204)
+        self.assertEqual(DashboardDeadline.objects.count(), 0)

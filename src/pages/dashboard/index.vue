@@ -51,7 +51,7 @@ export default {
   flex-direction: column;
   overflow: hidden;
   overflow-x: hidden;
-  background: #e9ebee;
+  background: #f5f7fb;
 }
 
 /* La section du dashboard prend tout l'espace vertical restant */

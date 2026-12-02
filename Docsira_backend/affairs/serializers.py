@@ -7,6 +7,7 @@ from .models import (
     AffairComment,
     AffairCommentRead,
     AffairShareLink,
+    DashboardDeadline,
     Document,
     DocumentShareLink,
     get_user_display_name,
@@ -423,4 +424,59 @@ class AffairCommentSerializer(serializers.ModelSerializer):
             if parent.parent_id is not None:
                 attrs['parent'] = parent.parent
 
+        return attrs
+
+
+class DashboardDeadlineSerializer(serializers.ModelSerializer):
+    affair_id = serializers.PrimaryKeyRelatedField(
+        queryset=Affair.objects.filter(is_deleted=False),
+        source='affair',
+        required=False,
+        allow_null=True,
+    )
+    affair_title = serializers.SerializerMethodField()
+    affair_reference = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DashboardDeadline
+        fields = [
+            'id',
+            'title',
+            'description',
+            'due_date',
+            'due_time',
+            'priority',
+            'is_completed',
+            'affair_id',
+            'affair_title',
+            'affair_reference',
+            'created_by_name',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'affair_title', 'affair_reference', 'created_by_name', 'created_at', 'updated_at']
+
+    def get_affair_title(self, obj):
+        return obj.affair.title if obj.affair else ''
+
+    def get_affair_reference(self, obj):
+        return obj.affair.reference_affair if obj.affair else ''
+
+    def get_created_by_name(self, obj):
+        return get_user_display_name(obj.created_by) if obj.created_by else ''
+
+    def validate_title(self, value):
+        cleaned = (value or '').strip()
+        if not cleaned:
+            raise serializers.ValidationError("Le titre de la deadline est requis.")
+        return cleaned
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        affair = attrs.get('affair')
+        if affair and request and request.user.is_authenticated:
+            firm = get_user_firm(request.user)
+            if affair.firm_id != firm.id:
+                raise serializers.ValidationError({"affair_id": "Ce dossier n'appartient pas à votre cabinet."})
         return attrs

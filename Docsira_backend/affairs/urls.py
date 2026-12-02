@@ -8,6 +8,9 @@ from .views import (
     AffairShareLinkView,
     AffairView,
     ArchivedAffairsView,
+    DashboardDeadlineDetailView,
+    DashboardDeadlineListView,
+    DashboardStatsView,
     DocumentDownloadView,
     DocumentShareLinkView,
     DocumentVersionRestoreView,
@@ -23,6 +26,9 @@ from .views import (
 from django.urls import path
 
 urlpatterns = [
+    path('dashboard-stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('deadlines/', DashboardDeadlineListView.as_view(), name='dashboard-deadlines'),
+    path('deadlines/<uuid:deadline_id>/', DashboardDeadlineDetailView.as_view(), name='dashboard-deadline-detail'),
     path('archives/', ArchivedAffairsView.as_view(), name='affair-archives'),
     path('', AffairView.as_view(), name='affair-list'),
     path('<uuid:affair_id>/archive/', AffairArchiveView.as_view(), name='affair-archive'),
