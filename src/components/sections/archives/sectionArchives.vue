@@ -8,7 +8,8 @@
         v-model="searchQuery"
       >
         <template #actions>
-          <div v-if="activeCategory === 'dossiers' && dossierStore.archivedDossiers.length > 0" class="controls-bar">
+          <!-- Tri par statut uniquement à l'intérieur d'un grand dossier daté -->
+          <div v-if="activeCategory === 'dossiers' && selectedArchiveFolder" class="controls-bar">
             <div class="sort-control">
               <div class="sort-select">
                 <BaseSelectInput
@@ -25,6 +26,19 @@
                   v-model="dossierSortBy"
                   :options="DOSSIER_SORT_OPTIONS"
                   inputId="archive-dossiers-sort"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- À la racine des archives dossiers : seulement tri par date des grands dossiers -->
+          <div v-else-if="activeCategory === 'dossiers' && dossierStore.archiveFolders.length > 0" class="controls-bar">
+            <div class="sort-control">
+              <div class="sort-select">
+                <BaseSelectInput
+                  v-model="folderSortBy"
+                  :options="folderSortOptions"
+                  inputId="archive-folders-sort"
                 />
               </div>
             </div>
@@ -65,6 +79,8 @@
         :searchQuery="searchQuery"
         :statutFilter="dossierStatutFilter"
         :sortBy="dossierSortBy"
+        :folderSortBy="folderSortBy"
+        @folder-change="handleFolderChange"
       />
 
       <!-- Onglet Clients -->
@@ -85,7 +101,7 @@ import BaseSelectInput from '../../BaseInput/BaseSelectInput.vue';
 import archiveDossiersTab from './archiveDossiersTab.vue';
 import archiveClientsTab from './archiveClientsTab.vue';
 
-import { useClientDossierStore } from '../../../stores/dossierStore';
+import { useClientDossierStore, type ArchiveFolder } from '../../../stores/dossierStore';
 import { useClientStore } from '../../../stores/clientStore';
 import { DOSSIER_STATUT_OPTIONS, DOSSIER_SORT_OPTIONS } from '../../../helpers/dossierSort';
 
@@ -101,7 +117,14 @@ const activeCategory = ref<ArchiveCategory>('dossiers');
 const searchQuery = ref('');
 const dossierStatutFilter = ref('ALL');
 const dossierSortBy = ref('date_desc');
+const folderSortBy = ref('date_desc');
 const clientSortBy = ref('date_desc');
+const selectedArchiveFolder = ref<ArchiveFolder | null>(null);
+
+const folderSortOptions = [
+  { value: 'date_desc', label: "Plus récents d'abord" },
+  { value: 'date_asc', label: "Plus anciens d'abord" },
+];
 
 const clientSortOptions = [
   { value: 'date_desc', label: "Plus récents d'abord" },
@@ -113,23 +136,34 @@ const clientSortOptions = [
 ];
 
 const categories = computed(() => [
-  { key: 'dossiers' as const, label: 'Dossiers', count: dossierStore.archivedDossiers.length },
+  { key: 'dossiers' as const, label: 'Dossiers', count: dossierStore.archiveFolders.length },
   { key: 'clients' as const, label: 'Clients', count: clientStore.archivedClients.length },
 ]);
 
 const headerTitle = computed(() => {
   if (activeCategory.value === 'clients') return 'Archives — Clients';
+  if (selectedArchiveFolder.value) return `Archives — ${selectedArchiveFolder.value.name}`;
   return 'Archives — Dossiers';
 });
 
 const searchPlaceholder = computed(() => {
   if (activeCategory.value === 'clients') return 'Rechercher un client archivé...';
-  return 'Rechercher un dossier archivé...';
+  if (selectedArchiveFolder.value) return 'Rechercher un dossier dans cette archive...';
+  return 'Rechercher une date ou un dossier archivé...';
 });
+
+function handleFolderChange(folder: ArchiveFolder | null) {
+  selectedArchiveFolder.value = folder;
+  if (!folder) {
+    dossierStatutFilter.value = 'ALL';
+  }
+}
 
 function selectCategory(cat: ArchiveCategory) {
   activeCategory.value = cat;
   searchQuery.value = '';
+  selectedArchiveFolder.value = null;
+  dossierStatutFilter.value = 'ALL';
   router.replace({ query: { ...route.query, tab: cat } });
 }
 
@@ -146,6 +180,7 @@ watch(
 );
 
 onMounted(() => {
+  dossierStore.fetchArchiveFolders();
   dossierStore.fetchArchivedDossiers();
   clientStore.fetchArchivedClients();
 });

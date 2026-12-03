@@ -28,6 +28,49 @@ def get_user_display_name(user):
 
 # Create your models here.
 
+_FRENCH_MONTHS_FULL = [
+    '', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+]
+
+
+class ArchiveFolder(models.Model):
+    """Grand dossier d'archive regroupant les dossiers clients archivés à une même date."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    firm = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name='archive_folders',
+        verbose_name=_("Cabinet"),
+    )
+    archive_date = models.DateField(_("Date d'archivage"))
+    name = models.CharField(_("Nom du dossier d'archive"), max_length=120, blank=True)
+    created_at = models.DateTimeField(_("Date de création"), auto_now_add=True)
+
+    class Meta:
+        ordering = ['-archive_date', '-created_at']
+        verbose_name = _("Dossier d'archive")
+        verbose_name_plural = _("Dossiers d'archive")
+        constraints = [
+            models.UniqueConstraint(
+                fields=('firm', 'archive_date'),
+                name='unique_firm_archive_folder_date',
+            )
+        ]
+        indexes = [
+            models.Index(fields=['firm', '-archive_date']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.name and self.archive_date:
+            self.name = f"{self.archive_date.day:02d} {_FRENCH_MONTHS_FULL[self.archive_date.month]} {self.archive_date.year}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name or self.archive_date}"
+
+
 class Affair(models.Model):
 
     TYPE_DOSSIER_CHOICES = [
@@ -129,6 +172,15 @@ class Affair(models.Model):
 
     #Archivage et suppression
     is_archived = models.BooleanField(_("Archivé"), default=False)
+    archive_folder = models.ForeignKey(
+        ArchiveFolder,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='affairs',
+        verbose_name=_("Grand dossier d'archive"),
+    )
+    archived_at = models.DateTimeField(_("Archivé le"), null=True, blank=True)
     is_deleted = models.BooleanField(_("Dans la corbeille"), default=False)
     deleted_at = models.DateTimeField(_("Mis à la corbeille le"), null=True, blank=True)
 

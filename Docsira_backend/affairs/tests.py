@@ -11,7 +11,7 @@ from rest_framework.test import APITestCase
 
 from Client.models import Client as ClientModel
 from account.models import Collaborator, CustomUser
-from .models import Affair, AffairComment, DashboardDeadline, Document
+from .models import Affair, AffairComment, ArchiveFolder, DashboardDeadline, Document
 
 
 class AffairDocumentsApiTests(APITestCase):
@@ -909,3 +909,112 @@ class DashboardApiTests(APITestCase):
         self.client.force_authenticate(user=self.firm_a)
         self.assertEqual(self.client.delete(detail_url).status_code, 204)
         self.assertEqual(DashboardDeadline.objects.count(), 0)
+
+
+class ArchiveFoldersApiTests(APITestCase):
+    def setUp(self):
+        self.media_directory = tempfile.TemporaryDirectory()
+        media_settings = override_settings(MEDIA_ROOT=self.media_directory.name)
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+        self.addCleanup(self.media_directory.cleanup)
+
+        self.firm = CustomUser.objects.create_user(username="arch-firm", password="pw")
+        self.viewer_user = CustomUser.objects.create_user(
+            username="arch-viewer",
+            email="arch-viewer@example.com",
+            password="pw",
+            account_type="collaborator",
+        )
+        Collaborator.objects.create(
+            main_account=self.firm,
+            user=self.viewer_user,
+            role="viewer",
+        )
+        self.client_rec = ClientModel.objects.create(
+            type_client="PERSONNE_PHYSIQUE",
+            nom="Traore",
+            prenoms="Awa",
+            telephone_1="0701112233",
+            charge_de_clientele=self.firm,
+        )
+        self.affair_1 = Affair.objects.create(
+            title="Contrat Bail",
+            type_affair="AUTRE",
+            firm=self.firm,
+            client=self.client_rec,
+        )
+        self.affair_2 = Affair.objects.create(
+            title="Statuts SARL",
+            type_affair="CONSTITUTION",
+            firm=self.firm,
+            client=self.client_rec,
+        )
+        self.affair_3 = Affair.objects.create(
+            title="Contentieux Travail",
+            type_affair="CONTENTIEUX",
+            firm=self.firm,
+            client=self.client_rec,
+        )
+
+    def test_archive_groups_same_day_dossiers_into_single_date_folder(self):
+        self.client.force_authenticate(user=self.firm)
+
+        r1 = self.client.post(reverse("affair-archive", kwargs={"affair_id": self.affair_1.id}))
+        r2 = self.client.post(reverse("affair-archive", kwargs={"affair_id": self.affair_2.id}))
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(ArchiveFolder.objects.filter(firm=self.firm).count(), 1)
+
+        folders_resp = self.client.get(reverse("archive-folder-list"))
+        self.assertEqual(folders_resp.status_code, 200)
+        self.assertEqual(len(folders_resp.data), 1)
+        self.assertEqual(folders_resp.data[0]["dossiers_count"], 2)
+
+        # Autre date -> crée un 2e grand dossier distinct
+        from datetime import date
+        other_folder = ArchiveFolder.objects.create(firm=self.firm, archive_date=date(2025, 11, 10))
+        self.affair_3.is_archived = True
+        self.affair_3.archive_folder = other_folder
+        self.affair_3.save(update_fields=["is_archived", "archive_folder"])
+
+        folders_resp_2 = self.client.get(reverse("archive-folder-list"))
+        self.assertEqual(len(folders_resp_2.data), 2)
+
+    def test_delete_archive_folder_moves_contained_dossiers_to_trash_and_unarchive_cleans_up(self):
+        self.client.force_authenticate(user=self.firm)
+        self.client.post(reverse("affair-archive", kwargs={"affair_id": self.affair_1.id}))
+        self.client.post(reverse("affair-archive", kwargs={"affair_id": self.affair_2.id}))
+        folder = ArchiveFolder.objects.get(firm=self.firm)
+        detail_url = reverse("archive-folder-detail", kwargs={"folder_id": folder.id})
+
+        # Un lecteur (viewer) ne peut pas supprimer un grand dossier d'archive
+        self.client.force_authenticate(user=self.viewer_user)
+        self.assertEqual(self.client.delete(detail_url).status_code, 403)
+
+        # Suppression par le cabinet -> envoie les 2 dossiers à la corbeille
+        self.client.force_authenticate(user=self.firm)
+        del_resp = self.client.delete(detail_url)
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertEqual(del_resp.data["moved_count"], 2)
+        self.assertFalse(ArchiveFolder.objects.filter(id=folder.id).exists())
+
+        self.affair_1.refresh_from_db()
+        self.affair_2.refresh_from_db()
+        self.assertTrue(self.affair_1.is_deleted)
+        self.assertTrue(self.affair_2.is_deleted)
+        self.assertIsNone(self.affair_1.archive_folder_id)
+
+        # Restaurer depuis la corbeille un dossier archivé le rattache à nouveau à un grand dossier
+        restore_resp = self.client.post(reverse("affair-restore", kwargs={"affair_id": self.affair_1.id}))
+        self.assertEqual(restore_resp.status_code, 200)
+        self.affair_1.refresh_from_db()
+        self.assertFalse(self.affair_1.is_deleted)
+        self.assertTrue(self.affair_1.is_archived)
+        self.assertIsNotNone(self.affair_1.archive_folder_id)
+
+        # Désarchiver le dernier dossier d'un grand dossier supprime automatiquement le grand dossier vide
+        folder_id = self.affair_1.archive_folder_id
+        unarch_resp = self.client.delete(reverse("affair-archive", kwargs={"affair_id": self.affair_1.id}))
+        self.assertEqual(unarch_resp.status_code, 200)
+        self.assertFalse(ArchiveFolder.objects.filter(id=folder_id).exists())

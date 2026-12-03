@@ -2,6 +2,7 @@ from datetime import timedelta
 import io
 import mimetypes
 import os
+import uuid
 import zipfile
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -19,6 +20,7 @@ from .serializers import (
     AffairCommentSerializer,
     AffairSerializer,
     AffairShareLinkSerializer,
+    ArchiveFolderSerializer,
     DashboardDeadlineSerializer,
     DocumentSerializer,
     DocumentShareLinkSerializer,
@@ -28,6 +30,7 @@ from .models import (
     AffairComment,
     AffairCommentRead,
     AffairShareLink,
+    ArchiveFolder,
     DashboardDeadline,
     Document,
     DocumentShareLink,
@@ -185,9 +188,12 @@ class AffairView(BaseFirmView):
         try:
             firm = self.get_firm(request.user)
             affair = Affair.objects.get(id=affair_id, firm=firm, is_deleted=False)
+            old_folder_id = affair.archive_folder_id
             affair.is_deleted = True
             affair.deleted_at = timezone.now()
-            affair.save(update_fields=['is_deleted', 'deleted_at'])
+            affair.archive_folder = None
+            affair.save(update_fields=['is_deleted', 'deleted_at', 'archive_folder'])
+            _cleanup_empty_archive_folder(old_folder_id)
 
             author_name = get_user_display_name(request.user)
             SiraFolderHistory.objects.create(
@@ -203,14 +209,157 @@ class AffairView(BaseFirmView):
         except Affair.DoesNotExist:
             return Response({"error": "Affair not found."}, status=status.HTTP_404_NOT_FOUND)
 
-class ArchivedAffairsView(BaseFirmView):
-    """Liste paginée des dossiers archivés du cabinet connecté."""
+
+def _get_or_create_archive_folder(firm, target_date):
+    folder, _ = ArchiveFolder.objects.get_or_create(
+        firm=firm,
+        archive_date=target_date,
+    )
+    return folder
+
+
+def _cleanup_empty_archive_folder(folder_id):
+    if not folder_id:
+        return
+    has_active = Affair.objects.filter(
+        archive_folder_id=folder_id,
+        is_archived=True,
+        is_deleted=False,
+    ).exists()
+    if not has_active:
+        ArchiveFolder.objects.filter(id=folder_id).delete()
+
+
+def _sync_legacy_archive_folders(firm):
+    """Rattache d'éventuels anciens dossiers archivés sans grand dossier et supprime les dossiers vides."""
+    orphans = Affair.objects.filter(
+        firm=firm,
+        is_archived=True,
+        is_deleted=False,
+        archive_folder__isnull=True,
+    )
+    for orphan in orphans:
+        if orphan.archived_at:
+            target_date = timezone.localdate(orphan.archived_at)
+        elif orphan.last_activiation_date:
+            target_date = timezone.localdate(orphan.last_activiation_date)
+        else:
+            target_date = orphan.creation_date or timezone.localdate()
+        folder = _get_or_create_archive_folder(firm, target_date)
+        update_fields = ['archive_folder']
+        orphan.archive_folder = folder
+        if not orphan.archived_at:
+            orphan.archived_at = timezone.now()
+            update_fields.append('archived_at')
+        orphan.save(update_fields=update_fields)
+
+    ArchiveFolder.objects.filter(firm=firm).annotate(
+        active_cnt=Count('affairs', filter=Q(affairs__is_archived=True, affairs__is_deleted=False))
+    ).filter(active_cnt=0).delete()
+
+
+class ArchiveFolderListView(BaseFirmView):
+    """Liste les grands dossiers d'archive (regroupés par date) du cabinet."""
     permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
 
     def get(self, request):
-        affairs = _with_affair_prefetches(
-            Affair.objects.filter(firm=self.get_firm(request.user), is_archived=True, is_deleted=False)
+        firm = self.get_firm(request.user)
+        _sync_legacy_archive_folders(firm)
+        folders = (
+            ArchiveFolder.objects.filter(firm=firm)
+            .annotate(
+                active_dossiers_count=Count(
+                    'affairs',
+                    filter=Q(affairs__is_archived=True, affairs__is_deleted=False),
+                )
+            )
+            .filter(active_dossiers_count__gt=0)
+            .prefetch_related(
+                Prefetch(
+                    'affairs',
+                    queryset=Affair.objects.filter(
+                        is_archived=True,
+                        is_deleted=False,
+                    ).order_by('-archived_at', '-last_activiation_date'),
+                    to_attr='_prefetched_active_archived',
+                )
+            )
+            .order_by('-archive_date', '-created_at')
         )
+        serializer = ArchiveFolderSerializer(folders, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ArchiveFolderDetailView(BaseFirmView):
+    """Supprime un grand dossier d'archive en envoyant tous ses dossiers clients à la corbeille."""
+    permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
+
+    def delete(self, request, folder_id):
+        firm = self.get_firm(request.user)
+        try:
+            folder = ArchiveFolder.objects.get(id=folder_id, firm=firm)
+        except ArchiveFolder.DoesNotExist:
+            return Response({"error": "Dossier d'archive introuvable."}, status=status.HTTP_404_NOT_FOUND)
+
+        now = timezone.now()
+        author_name = get_user_display_name(request.user)
+        with transaction.atomic():
+            affairs_to_trash = list(
+                Affair.objects.filter(
+                    firm=firm,
+                    archive_folder=folder,
+                    is_archived=True,
+                    is_deleted=False,
+                )
+            )
+            for affair in affairs_to_trash:
+                affair.is_deleted = True
+                affair.deleted_at = now
+                affair.archive_folder = None
+                affair.save(update_fields=['is_deleted', 'deleted_at', 'archive_folder'])
+                SiraFolderHistory.objects.create(
+                    affair_id=affair.id,
+                    previous_progression=affair.progression,
+                    new_progression=affair.progression,
+                    action_type="MISE_CORBEILLE_DOSSIER",
+                    document_title=affair.title,
+                    author=author_name,
+                    details=(
+                        f"Dossier '{affair.title}' déplacé dans la corbeille suite à la suppression "
+                        f"du dossier d'archive '{folder.name}' par {author_name}."
+                    ),
+                )
+            folder.delete()
+
+        moved_count = len(affairs_to_trash)
+        return Response(
+            {
+                "success": True,
+                "moved_count": moved_count,
+                "message": f"{moved_count} dossier(s) déplacé(s) vers la corbeille.",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class ArchivedAffairsView(BaseFirmView):
+    """Liste paginée des dossiers archivés du cabinet connecté (filtrable par grand dossier)."""
+    permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
+
+    def get(self, request):
+        firm = self.get_firm(request.user)
+        _sync_legacy_archive_folders(firm)
+        affairs = _with_affair_prefetches(
+            Affair.objects.filter(firm=firm, is_archived=True, is_deleted=False)
+        )
+        folder_id = request.query_params.get('folder')
+        if folder_id:
+            try:
+                parsed_folder_id = uuid.UUID(str(folder_id))
+                affairs = affairs.filter(archive_folder_id=parsed_folder_id)
+            except (ValueError, TypeError):
+                affairs = affairs.none()
+
         paginator = PageNumberPagination()
         paginator.page_size = 10
         page = paginator.paginate_queryset(affairs, request)
@@ -221,7 +370,7 @@ class ArchivedAffairsView(BaseFirmView):
 
 
 class AffairArchiveView(BaseFirmView):
-    """Archive un dossier (POST) ou le restaure (DELETE), sans le supprimer."""
+    """Archive un dossier dans le grand dossier du jour (POST) ou le restaure (DELETE)."""
     permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
 
     def post(self, request, affair_id):
@@ -231,18 +380,39 @@ class AffairArchiveView(BaseFirmView):
         return self._set_archived(request, affair_id, archived=False)
 
     def _set_archived(self, request, affair_id, archived):
+        firm = self.get_firm(request.user)
         try:
             affair = Affair.objects.get(
                 id=affair_id,
-                firm=self.get_firm(request.user),
+                firm=firm,
+                is_deleted=False,
             )
         except Affair.DoesNotExist:
             return Response({"error": "Dossier introuvable."}, status=status.HTTP_404_NOT_FOUND)
 
-        affair.is_archived = archived
-        affair.save(update_fields=['is_archived'])
-        message = "Dossier archivé avec succès." if archived else "Dossier restauré avec succès."
-        return Response({"success": True, "message": message}, status=status.HTTP_200_OK)
+        if archived:
+            folder = _get_or_create_archive_folder(firm, timezone.localdate())
+            affair.is_archived = True
+            affair.archive_folder = folder
+            affair.archived_at = timezone.now()
+            affair.save(update_fields=['is_archived', 'archive_folder', 'archived_at'])
+            return Response(
+                {
+                    "success": True,
+                    "message": "Dossier archivé avec succès.",
+                    "archive_folder": ArchiveFolderSerializer(folder).data,
+                    "dossier": AffairSerializer(affair, context={'request': request}).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        old_folder_id = affair.archive_folder_id
+        affair.is_archived = False
+        affair.archive_folder = None
+        affair.archived_at = None
+        affair.save(update_fields=['is_archived', 'archive_folder', 'archived_at'])
+        _cleanup_empty_archive_folder(old_folder_id)
+        return Response({"success": True, "message": "Dossier restauré avec succès."}, status=status.HTTP_200_OK)
 
 # N'oubliez pas l'import si ce n'est pas déjà fait en haut de votre fichier :
 # from rest_framework.pagination import PageNumberPagination
@@ -495,7 +665,16 @@ class RestoreAffairView(BaseFirmView):
 
         affair.is_deleted = False
         affair.deleted_at = None
-        affair.save(update_fields=['is_deleted', 'deleted_at'])
+        update_fields = ['is_deleted', 'deleted_at']
+        if affair.is_archived and not affair.archive_folder_id:
+            target_date = (
+                timezone.localdate(affair.archived_at)
+                if affair.archived_at
+                else timezone.localdate()
+            )
+            affair.archive_folder = _get_or_create_archive_folder(firm, target_date)
+            update_fields.append('archive_folder')
+        affair.save(update_fields=update_fields)
 
         author_name = get_user_display_name(request.user)
         SiraFolderHistory.objects.create(

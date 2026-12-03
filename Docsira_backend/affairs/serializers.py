@@ -7,6 +7,7 @@ from .models import (
     AffairComment,
     AffairCommentRead,
     AffairShareLink,
+    ArchiveFolder,
     DashboardDeadline,
     Document,
     DocumentShareLink,
@@ -133,7 +134,7 @@ class AffairSerializer(serializers.ModelSerializer):
         model = Affair
         fields = '__all__'
         # On empêche formellement l'écrasement de ces champs système[cite: 2, 3]
-        read_only_fields = ['reference_affair', 'path_affair', 'firm', 'created_by']
+        read_only_fields = ['reference_affair', 'path_affair', 'firm', 'created_by', 'archive_folder', 'archived_at']
 
 class DocumentSerializer(serializers.ModelSerializer):
     file_name = serializers.SerializerMethodField()
@@ -480,3 +481,37 @@ class DashboardDeadlineSerializer(serializers.ModelSerializer):
             if affair.firm_id != firm.id:
                 raise serializers.ValidationError({"affair_id": "Ce dossier n'appartient pas à votre cabinet."})
         return attrs
+
+
+class ArchiveFolderSerializer(serializers.ModelSerializer):
+    dossiers_count = serializers.SerializerMethodField()
+    preview_titles = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ArchiveFolder
+        fields = [
+            'id',
+            'name',
+            'archive_date',
+            'created_at',
+            'dossiers_count',
+            'preview_titles',
+        ]
+        read_only_fields = fields
+
+    def get_dossiers_count(self, obj):
+        if hasattr(obj, 'active_dossiers_count'):
+            return obj.active_dossiers_count
+        if hasattr(obj, '_prefetched_active_archived'):
+            return len(obj._prefetched_active_archived)
+        return obj.affairs.filter(is_archived=True, is_deleted=False).count()
+
+    def get_preview_titles(self, obj):
+        if hasattr(obj, '_prefetched_active_archived'):
+            items = obj._prefetched_active_archived[:3]
+            return [a.title for a in items]
+        return list(
+            obj.affairs.filter(is_archived=True, is_deleted=False)
+            .order_by('-archived_at', '-last_activiation_date')
+            .values_list('title', flat=True)[:3]
+        )
