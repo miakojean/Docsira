@@ -493,7 +493,7 @@ function updateMentionState() {
     closeMentionPopover();
     return;
   }
-  const leadingSpaceLen = match[1].length;
+  const leadingSpaceLen = (match[1] ?? '').length;
   mentionTriggerStart.value = cursorPos - match[0].length + leadingSpaceLen;
   mentionQuery.value = match[2] ?? '';
   mentionOpen.value = true;
@@ -509,7 +509,8 @@ async function triggerMentionPicker() {
   const current = draftContent.value;
   const start = el?.selectionStart ?? current.length;
   const end = el?.selectionEnd ?? start;
-  const needsSpace = start > 0 && !/\s/.test(current[start - 1]);
+  const prevChar = start > 0 ? (current[start - 1] ?? '') : '';
+  const needsSpace = start > 0 && !/\s/.test(prevChar);
   const insertion = needsSpace ? ' @' : '@';
   draftContent.value = current.slice(0, start) + insertion + current.slice(end);
   const nextCursor = start + insertion.length;
@@ -586,7 +587,7 @@ function parseCommentSegments(content: string): CommentSegment[] {
     if (match.index > lastIndex) {
       segments.push({ type: 'text', text: content.slice(lastIndex, match.index) });
     }
-    const label = match[1].trim();
+    const label = (match[1] ?? '').trim();
     const normalized = label.toLowerCase();
     const matchedDoc = props.documents.find(
       (d) =>
@@ -1261,6 +1262,23 @@ function formatFullDate(iso: string): string {
     bottom: 0;
     z-index: 50;
     box-shadow: -8px 0 24px rgba(15, 23, 42, 0.12);
+  }
+}
+
+@media (max-width: 1023px) {
+  .comments-sidebar.is-collapsed {
+    display: none;
+  }
+
+  .comments-sidebar:not(.is-collapsed) {
+    position: fixed;
+    inset: 0;
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    z-index: 95;
+    border-left: none;
   }
 }
 </style>

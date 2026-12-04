@@ -14,8 +14,11 @@
 
 html,
 body,
-#app {
+#app,
+#__nuxt,
+.docsira-pwa-root {
   height: 100%;
+  min-height: 100dvh;
   width: 100%;
 }
 
@@ -45,10 +48,10 @@ body,
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   gap: 0.75rem;
-  padding: 0.5rem;
+  padding: 1rem;
 }
 
 /* Form UI */
@@ -104,9 +107,32 @@ h1{
   font-weight: 500;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+@media (max-width: 1023px) {
+  .docsira-pwa-root {
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .main-layout {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 768px) {
+  .main-section {
+    padding: 0.75rem;
+  }
+
+  .form-ui {
+    width: 100%;
+    padding: 1.25rem 1rem;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }

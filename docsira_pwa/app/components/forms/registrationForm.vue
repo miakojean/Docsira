@@ -46,8 +46,6 @@
 
         <p>Déjà un compte? <RouterLink to='/login'> <span class="link-to-login">se connecter ici</span></RouterLink> </p>
 
-        <exitButton label="Sortir" @click="exit" type="button" v-if="!credentials.username && !credentials.email && !credentials.password && !confirmPassword"/>
-
         <div class="credits-policy flex justify-center items-center">
             <p>
                 En utilisant Docsira vous
@@ -59,15 +57,12 @@
 </template>
 
 <script lang="ts">
-import { getCurrentWindow } from '@tauri-apps/api/window';
-
 import { ref, onMounted, onUnmounted } from 'vue';
 
 import { useAuthStore, type Customer } from '../../stores/authStore';
 
 import BaseInput from '../BaseInput/BaseInput.vue';
 import mainButton from '../buttons/mainButton.vue';
-import exitButton from '../buttons/exitButton.vue';
 import errorMessage from '../tools/errorMessage.vue';
 import { useRouter } from 'vue-router';
 
@@ -76,7 +71,6 @@ export default {
     components: {
         BaseInput,
         mainButton,
-        exitButton,
         errorMessage
     },
     emits:['registered'],
@@ -163,10 +157,6 @@ export default {
             return response;
         }
 
-        async function exit() {
-            await getCurrentWindow().close();
-        }
-
         onMounted(() => {
             authStore.clearMessages();
         });
@@ -184,8 +174,7 @@ export default {
             usePassword,
             setPassword,
             succesMessage,
-            login,
-            exit
+            login
         }
     }
 }

@@ -85,9 +85,11 @@ export function buildDocumentVersionLineages(docs: DossierDocument[]): DocumentL
       if (verDiff !== 0) return verDiff;
       return new Date(b.uploaded_at).getTime() - new Date(a.uploaded_at).getTime();
     });
+    const latest = sorted[0];
+    if (!latest) continue;
     lineages.push({
       rootId,
-      latest: sorted[0],
+      latest,
       versions: sorted,
     });
   }

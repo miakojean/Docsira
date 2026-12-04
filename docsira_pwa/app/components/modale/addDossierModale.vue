@@ -159,7 +159,7 @@ function onClientCreated() {
   isAddClientOpen.value = false;
   // Sélectionne automatiquement le nouveau client créé (placé en tête de liste par clientStore)
   if (clientStore.clients.length > 0) {
-    selectedClient.value = clientStore.clients[0];
+    selectedClient.value = clientStore.clients[0] ?? null;
     search.value = '';
   }
 }

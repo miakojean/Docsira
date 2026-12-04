@@ -93,7 +93,7 @@ const handlePaste = (event: ClipboardEvent) => {
 
     // Répartit les chiffres dans le tableau
     for (let i = 0; i < cleanData.length; i++) {
-      otp.value[i] = cleanData[i];
+      otp.value[i] = cleanData[i] ?? '';
     }
 
     // Focus sur la case qui suit le dernier chiffre collé

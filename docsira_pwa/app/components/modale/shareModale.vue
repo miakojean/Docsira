@@ -126,7 +126,7 @@ const handleInvite = () => {
   // Simuler l'ajout UI pour l'exemple
   collaborators.value.unshift({
     id: Date.now(),
-    name: inviteEmail.value.split('@')[0], // Pseudo nom
+    name: inviteEmail.value.split('@')[0] ?? '', // Pseudo nom
     email: inviteEmail.value,
     role: inviteRole.value
   });

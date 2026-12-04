@@ -8,8 +8,8 @@
 </template>
 
 <script setup lang="ts">
-import sidebar from '../../components/navbar/sidebar.vue'
-import sectionWorkspace from '../../components/sections/workspace/sectionWorkspace.vue';
+import sidebar from '../../../components/navbar/sidebar.vue'
+import sectionWorkspace from '../../../components/sections/workspace/sectionWorkspace.vue';
 </script>
 
 <style scoped>

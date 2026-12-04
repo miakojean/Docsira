@@ -886,4 +886,17 @@ function onAction(action: CardAction) {
 :global(.fade-leave-to) {
   opacity: 0;
 }
+
+@media (max-width: 640px) {
+  .dropbox {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    width: min(280px, calc(100vw - 2rem));
+    max-height: 80dvh;
+    z-index: 120;
+  }
+}
 </style>

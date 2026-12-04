@@ -237,7 +237,10 @@ function onFilePicked(event: Event) {
   const files = Array.from(input.files ?? []);
   if (files.length === 0) return;
 
-  const { valid, errorMessage } = filterAllowedDocuments([files[0]]);
+  const firstFile = files[0];
+  if (!firstFile) return;
+
+  const { valid, errorMessage } = filterAllowedDocuments([firstFile]);
   if (errorMessage) {
     localError.value = errorMessage;
     selectedFile.value = null;

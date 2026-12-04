@@ -333,8 +333,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { save as saveDialog } from '@tauri-apps/plugin-dialog';
-import { writeFile } from '@tauri-apps/plugin-fs';
+import { triggerBrowserDownload } from '../../../services/nativeStore';
 import headerNav from '../../navbar/headerNav.vue';
 import emptyCards from '../../cards/emptyCards.vue';
 import viewClientModale from '../../modale/viewClientModale.vue';
@@ -527,9 +526,11 @@ function toggleMenu(kind: TrashItemKind, item: any, event: MouseEvent) {
 
   const button = event.currentTarget as HTMLElement;
   const rect = button.getBoundingClientRect();
+  const clampedLeft = Math.min(Math.max(8, rect.left + window.scrollX - 195 - 8), window.innerWidth - 205);
+  const clampedTop = Math.min(Math.max(60, rect.top + window.scrollY + rect.height / 2), window.innerHeight - 120);
   menuStyle.value = {
-    top: `${rect.top + window.scrollY + rect.height / 2}px`,
-    left: `${rect.left + window.scrollX - 195 - 8}px`,
+    top: `${clampedTop}px`,
+    left: `${clampedLeft}px`,
   };
 }
 
@@ -619,11 +620,9 @@ async function previewTrashDoc(doc: DossierDocument) {
 
 async function downloadTrashDoc(doc: DossierDocument) {
   try {
-    const target = await saveDialog({ defaultPath: doc.file_name || doc.title });
-    if (!target) return;
     const blob = await docStore.fetchFileBlob(doc.id);
     if (!blob) return;
-    await writeFile(target, new Uint8Array(await blob.arrayBuffer()));
+    triggerBrowserDownload(blob, doc.file_name || doc.title || 'document');
   } catch (err) {
     console.error(err);
   }
@@ -1077,5 +1076,32 @@ onUnmounted(() => {
 .size-5 {
   width: 1.25rem;
   height: 1.25rem;
+}
+
+@media (max-width: 768px) {
+  .category-tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .category-tab {
+    flex: 1;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    padding: 0.42rem 0.7rem;
+  }
+
+  .clients-table th,
+  .clients-table td {
+    padding: 0.65rem 0.6rem;
+    font-size: 0.82rem;
+  }
+
+  .actions-cell {
+    position: sticky;
+    right: 0;
+    background: #ffffff;
+    box-shadow: -4px 0 8px rgba(15, 23, 42, 0.04);
+  }
 }
 </style>

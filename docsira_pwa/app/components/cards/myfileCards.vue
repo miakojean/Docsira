@@ -445,4 +445,17 @@ export default {
   color: #475569;
   font-family: ui-monospace, SFMono-Regular, monospace;
 }
+
+@media (max-width: 640px) {
+  .my-file-cards {
+    max-width: 100%;
+    height: 195px;
+    padding: 0.45rem;
+  }
+
+  .file-dropdown-menu {
+    min-width: 175px;
+    max-width: calc(100vw - 2rem);
+  }
+}
 </style>

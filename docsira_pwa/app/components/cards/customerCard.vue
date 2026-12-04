@@ -173,7 +173,8 @@ function formatDate(value: string) {
   gap: 1.25rem;
   position: relative;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-  width: 280px;
+  width: 100%;
+  min-width: 0;
 }
 
 .card--active {
@@ -452,5 +453,16 @@ function formatDate(value: string) {
 :global(.fade-enter-from),
 :global(.fade-leave-to) {
   opacity: 0;
+}
+
+@media (max-width: 640px) {
+  .customer-card {
+    padding: 1rem;
+    gap: 0.9rem;
+  }
+
+  .dropbox {
+    max-width: calc(100vw - 2rem);
+  }
 }
 </style>

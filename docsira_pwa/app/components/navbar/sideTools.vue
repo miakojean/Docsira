@@ -89,40 +89,43 @@ export default {
 
 <style scoped>
 .sidebar {
-  --sb-bg: #f3f6f8;
-  --sb-text: #515254;
+  --sb-bg: #ffffff;
+  --sb-text: #475569;
   --sb-text-active: #ffffff;
-  --sb-accent: #5452f4;
-  --sb-border: rgba(255, 255, 255, 0.08);
+  --sb-accent: var(--primary-color, #005792);
+  --sb-border: #e2e8f0;
   --sb-hover-bg: #000e2d44;
 }
 
 .sidebar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
+  position: sticky;
+  top: 0;
+  bottom: auto;
+  left: auto;
   width: 100%;
-  height: calc(65px + env(safe-area-inset-bottom));
+  height: auto;
   background-color: var(--sb-bg);
-  border-top: 1px solid var(--sb-border);
+  border-top: none;
+  border-bottom: 1px solid var(--sb-border);
   display: flex;
-  justify-content: space-around;
+  justify-content: flex-start;
   align-items: center;
-  padding-bottom: env(safe-area-inset-bottom);
-  z-index: 100;
-  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.1);
+  padding: 0.5rem 0.75rem;
+  z-index: 20;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 .nav-menu {
   display: flex;
   width: 100%;
-  justify-content: flex-start;
+  justify-content: stretch;
   align-items: center;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  gap: 0.5rem;
-  padding: 0 1rem;
+  gap: 0.45rem;
+  padding: 0;
   scrollbar-width: none;
 }
 .nav-menu::-webkit-scrollbar {
@@ -130,37 +133,35 @@ export default {
 }
 
 .nav-item {
-  background: none;
+  background: #f1f5f9;
   border: none;
-  color: var(--primary-color);
+  color: #475569;
   cursor: pointer;
-  padding: 0.5rem;
+  padding: 0.45rem 0.65rem;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   justify-content: center;
   align-items: center;
-  flex-shrink: 0;
-  width: 100px;
-  min-height: 50px;
-  font-size: 0.5rem;
+  flex: 1;
+  gap: 0.45rem;
+  width: auto;
+  min-height: 40px;
+  border-radius: 10px;
+  font-size: 0.82rem;
   font-weight: 600;
   transition: all 0.2s ease;
   text-decoration: none;
 }
-.icon {
-  width: 24px;
-  height: 24px;
-  margin-bottom: 0.2rem;
+.icon,
+.nav-item svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
   transition: transform 0.2s ease;
 }
 .nav-item.active {
-  color: var(--sb-accent);
-}
-.nav-item.active .icon {
-  transform: translateY(-2px);
-}
-.nav-item:hover:not(.active) {
-  color: var(--sb-text-active);
+  background: var(--primary-color, #005792);
+  color: #ffffff;
 }
 
 .hidden-mobile {
@@ -181,6 +182,7 @@ export default {
 
   .sidebar {
     position: relative;
+    top: auto;
     bottom: auto;
     left: auto;
     width: 260px;
@@ -189,8 +191,10 @@ export default {
     justify-content: flex-start;
     align-items: stretch;
     padding: 1rem 1rem;
+    background-color: #f3f6f8;
     border-top: none;
-    border-right: 1px solid var(--sb-border);
+    border-bottom: none;
+    border-right: 1px solid rgba(226, 232, 240, 0.8);
     box-shadow: none;
     gap: 1rem;
     transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -249,7 +253,11 @@ export default {
   }
 
   .nav-item {
+    flex: none;
     width: 100%;
+    min-height: 0;
+    background: none;
+    color: var(--primary-color);
     display: flex;
     flex-direction: row;
     justify-content: flex-start;

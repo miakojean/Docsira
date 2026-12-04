@@ -17,6 +17,8 @@ export interface Dossier {
   /** Extensions des derniers documents (max 3), pour l'aperçu du dossier. */
   documents_preview?: string[];
   is_archived?: boolean;
+  archive_folder?: string | null;
+  archived_at?: string | null;
   is_deleted?: boolean;
   deleted_at?: string | null;
   comments_count?: number;
@@ -66,11 +68,22 @@ export interface DossierPayload {
   type_affair?: string;
 }
 
+export interface ArchiveFolder {
+  id: string;
+  name: string;
+  archive_date: string;
+  created_at: string;
+  dossiers_count: number;
+  preview_titles: string[];
+}
+
 export const useClientDossierStore = defineStore("clientDossier", () => {
   // clientId -> dossiers du client
   const dossiersByClient = ref<Record<string, Dossier[]>>({});
   // Tous les dossiers actifs du cabinet (page workspace)
   const allDossiers = ref<Dossier[]>([]);
+  // Grands dossiers d'archive regroupés par date
+  const archiveFolders = ref<ArchiveFolder[]>([]);
   // Tous les dossiers archivés du cabinet (page archives)
   const archivedDossiers = ref<Dossier[]>([]);
   // Tous les dossiers dans la corbeille
@@ -99,16 +112,69 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
     }
   }
 
-  async function fetchArchivedDossiers() {
+  async function fetchArchiveFolders() {
     isLoading.value = true;
     errorMessage.value = "";
     try {
-      const items = await fetchAllPages("/affairs/archives/");
+      const response = await api("/affairs/archive-folders/", "GET");
+      if (!response.ok) {
+        errorMessage.value = "Impossible de charger les dossiers d'archive";
+        return false;
+      }
+      const data = await response.json().catch(() => []);
+      archiveFolders.value = Array.isArray(data) ? (data as ArchiveFolder[]) : [];
+      return true;
+    } catch (error) {
+      console.error(error);
+      errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  async function deleteArchiveFolder(folderId: string): Promise<{ ok: boolean; movedCount: number }> {
+    isLoading.value = true;
+    errorMessage.value = "";
+    try {
+      const response = await api(`/affairs/archive-folders/${folderId}/`, "DELETE");
+      if (!response.ok) {
+        errorMessage.value = "Impossible de supprimer le dossier d'archive";
+        return { ok: false, movedCount: 0 };
+      }
+      const data = await response.json().catch(() => ({}));
+      const movedCount = Number(data?.moved_count ?? 0);
+
+      archiveFolders.value = archiveFolders.value.filter((f) => f.id !== folderId);
+      archivedDossiers.value = archivedDossiers.value.filter((d) => d.archive_folder !== folderId);
+      return { ok: true, movedCount };
+    } catch (error) {
+      console.error(error);
+      errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
+      return { ok: false, movedCount: 0 };
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  async function fetchArchivedDossiers(folderId?: string) {
+    isLoading.value = true;
+    errorMessage.value = "";
+    try {
+      const url = folderId
+        ? `/affairs/archives/?folder=${encodeURIComponent(folderId)}`
+        : "/affairs/archives/";
+      const items = await fetchAllPages(url);
       if (!items) {
         errorMessage.value = "Impossible de charger les dossiers archivés";
         return false;
       }
-      archivedDossiers.value = items;
+      if (!folderId) {
+        archivedDossiers.value = items;
+      } else {
+        const others = archivedDossiers.value.filter((d) => d.archive_folder !== folderId);
+        archivedDossiers.value = [...items, ...others];
+      }
       return true;
     } catch (error) {
       console.error(error);
@@ -128,20 +194,31 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
         errorMessage.value = "Impossible d'archiver le dossier";
         return false;
       }
+      const data = await response.json().catch(() => null);
 
       // Retirer des dossiers actifs
       const found = allDossiers.value.find((d) => d.id === id);
       allDossiers.value = allDossiers.value.filter((d) => d.id !== id);
       for (const clientId of Object.keys(dossiersByClient.value)) {
-        dossiersByClient.value[clientId] = dossiersByClient.value[clientId].filter((d) => d.id !== id);
+        dossiersByClient.value[clientId] = (dossiersByClient.value[clientId] ?? []).filter((d) => d.id !== id);
       }
 
-      // Ajouter aux archives
-      if (found) {
-        archivedDossiers.value = [{ ...found, is_archived: true }, ...archivedDossiers.value];
+      // Ajouter aux archives avec le grand dossier du jour renvoyé par le backend
+      if (data?.dossier) {
+        archivedDossiers.value = [data.dossier as Dossier, ...archivedDossiers.value.filter((d) => d.id !== id)];
+      } else if (found) {
+        archivedDossiers.value = [
+          {
+            ...found,
+            is_archived: true,
+            archive_folder: data?.archive_folder?.id ?? found.archive_folder ?? null,
+          },
+          ...archivedDossiers.value,
+        ];
       } else {
         await fetchArchivedDossiers();
       }
+      await fetchArchiveFolders();
       return true;
     } catch (error) {
       console.error(error);
@@ -168,10 +245,11 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
 
       // Ajouter aux dossiers actifs
       if (found) {
-        allDossiers.value = [{ ...found, is_archived: false }, ...allDossiers.value];
+        allDossiers.value = [{ ...found, is_archived: false, archive_folder: null }, ...allDossiers.value];
       } else {
         await fetchAllDossiers();
       }
+      await fetchArchiveFolders();
       return true;
     } catch (error) {
       console.error(error);
@@ -282,7 +360,7 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
 
       // Mise à jour dans dossiersByClient
       for (const clientId of Object.keys(dossiersByClient.value)) {
-        dossiersByClient.value[clientId] = dossiersByClient.value[clientId].filter((d) => d.id !== id);
+        dossiersByClient.value[clientId] = (dossiersByClient.value[clientId] ?? []).filter((d) => d.id !== id);
       }
       if (data.client?.id) {
         const cId = data.client.id;
@@ -310,9 +388,13 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
         return false;
       }
       allDossiers.value = allDossiers.value.filter((d) => d.id !== id);
+      const removedArchived = archivedDossiers.value.find((d) => d.id === id);
       archivedDossiers.value = archivedDossiers.value.filter((d) => d.id !== id);
+      if (removedArchived?.archive_folder) {
+        await fetchArchiveFolders();
+      }
       for (const clientId of Object.keys(dossiersByClient.value)) {
-        dossiersByClient.value[clientId] = dossiersByClient.value[clientId].filter((d) => d.id !== id);
+        dossiersByClient.value[clientId] = (dossiersByClient.value[clientId] ?? []).filter((d) => d.id !== id);
       }
       return true;
     } catch (error) {
@@ -460,12 +542,15 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
   return {
     dossiersByClient,
     allDossiers,
+    archiveFolders,
     archivedDossiers,
     trashDossiers,
     isLoading,
     errorMessage,
     fieldErrors,
     fetchAllDossiers,
+    fetchArchiveFolders,
+    deleteArchiveFolder,
     fetchArchivedDossiers,
     fetchTrashDossiers,
     archiveDossier,

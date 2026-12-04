@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { load } from '@tauri-apps/plugin-store';
+import { load } from '../services/nativeStore';
 import type { DossierDocument } from './documentStore';
 
 export interface AffairSubfolder {

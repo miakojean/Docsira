@@ -133,4 +133,28 @@ function clearInput() {
   color: #4b5563;
   background-color: #f3f4f6;
 }
+
+@media (max-width: 768px) {
+  .research-wrapper {
+    display: flex;
+    flex: 1 1 180px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .research-wrapper > div {
+    width: 100%;
+  }
+
+  .input-container {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .research-input,
+  .research-input:focus {
+    width: 100%;
+    min-width: 0;
+  }
+}
 </style>

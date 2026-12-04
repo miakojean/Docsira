@@ -68,4 +68,12 @@ export default defineComponent({
     font-weight: 500;
     color: var(--primary-color);
 }
+
+@media (max-width: 768px) {
+  .tools-frame {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+}
 </style>

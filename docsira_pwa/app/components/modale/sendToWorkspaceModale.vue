@@ -148,7 +148,8 @@ watch(
         await dossierStore.fetchAllDossiers();
       }
       if (!selectedAffairId.value && dossierStore.allDossiers.length > 0) {
-        selectedAffairId.value = dossierStore.allDossiers[0].id;
+        const first = dossierStore.allDossiers[0];
+        if (first) selectedAffairId.value = first.id;
       }
     }
   }
@@ -156,7 +157,8 @@ watch(
 
 watch(filteredDossiers, (list) => {
   if (list.length > 0 && !list.some((d) => d.id === selectedAffairId.value)) {
-    selectedAffairId.value = list[0].id;
+    const first = list[0];
+    if (first) selectedAffairId.value = first.id;
   }
 });
 

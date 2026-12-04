@@ -16,10 +16,10 @@
 </template>
 
 <script setup lang="ts">
-import sidebar from '../../components/navbar/sidebar.vue'
-import sideTools from '../../components/navbar/sideTools.vue';
-import sectionSettings from '../../components/sections/settings/sectionSettings.vue';
-import succesModale from '../../components/modale/succesModale.vue';
+import sidebar from '../../../components/navbar/sidebar.vue'
+import sideTools from '../../../components/navbar/sideTools.vue';
+import sectionSettings from '../../../components/sections/settings/sectionSettings.vue';
+import succesModale from '../../../components/modale/succesModale.vue';
 import { ref } from 'vue';
 
 const isModaleOpen = ref<boolean>(false);
@@ -54,6 +54,12 @@ function handleModal(){
     overflow-x: hidden;
     background: #fff;
     scrollbar-width: thin;
+}
+
+@media (max-width: 1023px) {
+  .main-layout {
+    flex-direction: column;
+  }
 }
 
 </style>

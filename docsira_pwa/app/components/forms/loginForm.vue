@@ -39,8 +39,6 @@
 
         <p>Pas de compte? <RouterLink to='/register'><span class="link-to-register">Créez-en un ici</span></RouterLink></p>
 
-        <exitButton label="Sortir" @click="exit" type="button" v-if="!credentials.username && !credentials.password"/>
-
         <div class="credits-policy flex justify-center items-center">
             <p>
                 En utilisant Docsira vous acceptez les <span>conditions d'utilisations</span> et les <span>politiques de confidentialité</span>
@@ -52,12 +50,10 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router'; // 1. Import du router
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useAuthStore, type Customer } from '../../stores/authStore';
 
 import BaseInput from '../BaseInput/BaseInput.vue';
 import mainButton from '../buttons/mainButton.vue';
-import exitButton from '../buttons/exitButton.vue';
 import errorMessage from '../tools/errorMessage.vue';
 import logoUrl from '../../assets/assets/svg/LOGO2.svg';
 
@@ -125,10 +121,6 @@ const login = async () => {
             query: { user: identifier }
         });
     }
-};
-
-const exit = async () => {
-    await getCurrentWindow().close();
 };
 
 onMounted(() => {

@@ -50,6 +50,15 @@
 
     <div v-else class="h-full w-full flex justify-center items-center">
       <emptyCards
+        v-if="!isOnline"
+        title="Mes clients"
+        mainText="Vous n'êtes pas connecté à internet"
+        subtitle="Vérifiez votre connexion internet et réessayez."
+        :showAddButton="false"
+        :isOffline="true"
+      />
+      <emptyCards
+        v-else
         title="Mes clients"
         mainText="Vous n'avez aucun client."
         subtitle="Ajoutez votre premier client."
@@ -105,10 +114,12 @@ import Pagination from '../../tools/Pagination.vue';
 import { useClientStore } from '../../../stores/clientStore';
 import { useAuthStore } from '../../../stores/authStore';
 import { useTutorialStore } from '../../../stores/tutorialStore';
+import { useNetworkStatus } from '../../../services/network';
 
 const clientStore = useClientStore();
 const authStore = useAuthStore();
 const tutorialStore = useTutorialStore();
+const { isOnline } = useNetworkStatus();
 const isOpen = ref(false);
 const isViewOpen = ref(false);
 const isFoldersOpen = ref(false);
@@ -215,14 +226,14 @@ onMounted(() => {
 
 .clients-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.85rem;
   width: 100%;
 }
 
-@media (min-width: 1200px) {
+@media (max-width: 640px) {
   .clients-grid {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: 1fr;
   }
 }
 

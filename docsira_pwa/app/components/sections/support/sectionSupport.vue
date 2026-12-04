@@ -125,4 +125,14 @@ const tutorialStore = useTutorialStore();
     align-items: flex-start;
   }
 }
+
+@media (max-width: 640px) {
+  .support-section {
+    padding: 0.85rem 0.75rem 1.75rem;
+  }
+
+  .support-header {
+    padding: 1rem;
+  }
+}
 </style>

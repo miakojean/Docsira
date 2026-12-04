@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { load } from '@tauri-apps/plugin-store';
+import { load } from '../services/nativeStore';
 import { api } from '../services/api';
 import { useAuthStore, type Customer } from './authStore';
 import { useDocumentStore } from './documentStore';
@@ -97,16 +97,6 @@ export const BASIC_STEPS: TutorialStep[] = [
       targetSelector: undefined,
       actionHint: 'Cliquez sur Suivant pour continuer la visite',
     },
-  },
-  {
-    id: 'basic-open-myspace',
-    title: 'Découvrir Mon espace',
-    description:
-      'Travaillez sur des dossiers locaux sur votre ordinateur, accessibles même hors connexion.',
-    targetSelector: '[data-tour="nav-myspace"]',
-    requiredAction: 'visit_myspace',
-    actionHint: 'Cliquez sur Mon espace dans le menu à gauche',
-    completedHint: 'Mon espace ouvert',
   },
   {
     id: 'basic-support',

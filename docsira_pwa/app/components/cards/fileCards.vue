@@ -64,7 +64,6 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { convertFileSrc } from '@tauri-apps/api/core';
 
 const props = defineProps<{
     filePath?: string;
@@ -141,7 +140,7 @@ const isPdf = computed(() => fileExtension.value === 'pdf');
 const hasPreview = computed(() => previewExtensions.includes(fileExtension.value) && !imageLoadFailed.value);
 
 const imageSource = computed(() => {
-    if (props.filePath) return convertFileSrc(props.filePath);
+    if (props.filePath) return props.filePath;
     return '';
 });
 

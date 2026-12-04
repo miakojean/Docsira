@@ -833,4 +833,51 @@ const paginatedDocuments = computed(() => {
   width: 3rem;
   height: 3rem;
 }
+
+@media (max-width: 768px) {
+  .affair-header {
+    padding: 0.7rem 0.85rem;
+    gap: 0.6rem;
+  }
+
+  .page-title {
+    font-size: 1rem;
+  }
+
+  .page-subtitle-row {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .add-btn {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  .empty-state-wrapper {
+    padding: 1rem;
+  }
+
+  .empty-state {
+    padding: 1.75rem 1.1rem;
+  }
+
+  .file-list--grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .add-btn span {
+    display: none;
+  }
+
+  .add-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+}
 </style>

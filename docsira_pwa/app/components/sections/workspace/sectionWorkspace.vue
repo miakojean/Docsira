@@ -83,6 +83,15 @@
 
     <div v-else class="h-full w-full flex justify-center items-center">
       <emptyCards
+        v-if="!isOnline"
+        title="Workspace"
+        mainText="Vous n'êtes pas connecté à internet"
+        subtitle="Vérifiez votre connexion internet et réessayez."
+        :showAddButton="false"
+        :isOffline="true"
+      />
+      <emptyCards
+        v-else
         title="Workspace"
         mainText="Vous n'avez aucun dossier."
         subtitle="Créez votre premier dossier pour commencer à travailler."
@@ -170,12 +179,14 @@ import { useClientDossierStore, type AffairShareLink, type Dossier } from '../..
 import { useAuthStore } from '../../../stores/authStore';
 import { useTutorialStore } from '../../../stores/tutorialStore';
 import { DOSSIER_STATUT_OPTIONS, DOSSIER_SORT_OPTIONS, sortDossiers } from '../../../helpers/dossierSort';
+import { useNetworkStatus } from '../../../services/network';
 
 const store = useClientDossierStore();
 const authStore = useAuthStore();
 const tutorialStore = useTutorialStore();
 const router = useRouter();
 const route = useRoute();
+const { isOnline } = useNetworkStatus();
 
 const isAddOpen = ref(false);
 const isSuccess = ref(false);
@@ -459,5 +470,27 @@ onMounted(() => {
 .size-4 {
   width: 1rem;
   height: 1rem;
+}
+
+@media (max-width: 768px) {
+  .controls-bar {
+    width: 100%;
+  }
+
+  .sort-control {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .sort-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dossiers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    gap: 0.85rem 0.5rem;
+  }
 }
 </style>

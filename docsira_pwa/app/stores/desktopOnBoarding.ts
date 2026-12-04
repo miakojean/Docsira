@@ -1,6 +1,6 @@
-import { load } from '@tauri-apps/plugin-store'
+import { load } from '../services/nativeStore'
 
-// On détermine la première installation de l'utilsateur
+// On détermine la première installation de l'utilisateur
 export async function isFirstDesktopLaunch(): Promise<boolean>{
   const store = await load('app-settings.json', { autoSave: true });
   const initialized = await store.get<boolean>('desktop_initialized');

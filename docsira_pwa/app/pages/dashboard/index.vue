@@ -10,21 +10,9 @@
   </div>
 </template>
 
-<script>
-import navbar from '../../components/navbar/navbar.vue'
+<script setup lang="ts">
 import dashboarSection from '../../components/sections/dashboard-section/dashboardSection.vue'
 import sidebar from '../../components/navbar/sidebar.vue'
-import footerSection from '../../components/layout/footerSection.vue';
-import isConnected from '../../components/tools/isConnected.vue'
-
-export default {
-  components: {
-    dashboarSection,
-    sidebar,
-    footerSection,
-    isConnected
-  }
-}
 </script>
 
 <style scoped>

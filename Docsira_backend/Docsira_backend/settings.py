@@ -15,6 +15,7 @@ from decouple import config
 from datetime import timedelta
 import os
 from django.utils.translation import gettext_lazy as _
+from corsheaders.defaults import default_headers
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -44,6 +45,12 @@ ALLOWED_HOSTS = [
 ]
 
 CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
     "http://localhost:1420",
     "http://127.0.0.1:1420",
     "http://tauri.localhost",
@@ -51,13 +58,28 @@ CORS_ALLOWED_ORIGINS = [
     "tauri://localhost",
 ]
 
+CORS_ALLOW_HEADERS = [
+    *default_headers,
+    "ngrok-skip-browser-warning",
+]
+
 CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^http://(localhost|127\.0\.0\.1):\d+$",
     r"^https://.*\.trycloudflare\.com$",
     r"^https://.*\.ngrok-free\.(app|dev)$",
     r"^https://.*\.ngrok\.(io|app)$",
+    r"^http://192\.168\.\d+\.\d+:\d+$",
+    r"^http://10\.\d+\.\d+\.\d+:\d+$",
+    r"^http://172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+:\d+$",
 ]
 
 CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
     "https://*.trycloudflare.com",
     "https://*.ngrok-free.app",
     "https://*.ngrok-free.dev",

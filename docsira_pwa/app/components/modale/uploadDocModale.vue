@@ -45,8 +45,15 @@
                   </svg>
                 </div>
                 <p class="dropzone-title">Glissez-déposez vos fichiers ici</p>
-                <p class="dropzone-subtitle">ou cliquez pour parcourir votre ordinateur</p>
+                <p class="dropzone-subtitle">ou cliquez pour parcourir votre appareil</p>
                 <span class="dropzone-formats">PDF (.pdf), Word (.doc, .docx) et Images (.png, .jpg, .webp, .gif)</span>
+                <button
+                  type="button"
+                  class="add-more-btn mt-2"
+                  @click.stop="openCamera"
+                >
+                  Prendre une photo
+                </button>
               </div>
 
               <!-- Liste des fichiers sélectionnés -->
@@ -77,12 +84,15 @@
                   </div>
                 </div>
 
-                <div class="add-more-row">
+                <div class="add-more-row flex gap-2 flex-wrap">
                   <button type="button" class="add-more-btn" @click="browseFiles">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                     </svg>
                     <span>Ajouter d'autres fichiers</span>
+                  </button>
+                  <button type="button" class="add-more-btn" @click="openCamera">
+                    <span>Prendre une photo</span>
                   </button>
                 </div>
               </div>
@@ -138,12 +148,20 @@
             </button>
           </div>
 
-          <!-- Input masqué pour le sélecteur HTML fallback -->
+          <!-- Input masqué pour le sélecteur HTML -->
           <input
             ref="fileInputRef"
             type="file"
             multiple
             :accept="ALLOWED_DOCUMENT_ACCEPT"
+            class="hidden-input"
+            @change="onFileInputChange"
+          />
+          <input
+            ref="cameraInputRef"
+            type="file"
+            accept="image/*"
+            capture="environment"
             class="hidden-input"
             @change="onFileInputChange"
           />
@@ -155,14 +173,10 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { readFile } from '@tauri-apps/plugin-fs';
 import type { Dossier } from '../../stores/dossierStore';
 import type { SiraCategory } from '../../stores/documentStore';
 import {
   ALLOWED_DOCUMENT_ACCEPT,
-  DOCUMENT_MIME_BY_EXT,
-  TAURI_DOCUMENT_FILTERS,
   filterAllowedDocuments,
 } from '../../helpers/documentFormats';
 import LogoLoader from '../tools/LogoLoader.vue';
@@ -192,6 +206,7 @@ const selectedCategory = ref<SiraCategory>('IDENTIFICATION');
 const isDragOver = ref(false);
 const localError = ref('');
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const cameraInputRef = ref<HTMLInputElement | null>(null);
 
 const SIRA_OPTIONS = [
   { value: 'IDENTIFICATION' as SiraCategory, label: 'Identification' },
@@ -269,38 +284,17 @@ function formatBytes(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
-async function browseFiles() {
-  try {
-    const selected = await openDialog({
-      multiple: true,
-      directory: false,
-      title: 'Sélectionner des documents (PDF, Word ou Images)',
-      filters: TAURI_DOCUMENT_FILTERS,
-    });
-    if (!selected) return;
-    const paths = Array.isArray(selected) ? selected : [selected];
-    const pickedFiles: File[] = [];
-    for (const path of paths) {
-      try {
-        const bytes = await readFile(path);
-        const name = path.split(/[\\/]/).pop() || 'document';
-        const ext = name.split('.').pop()?.toLowerCase() || '';
-        pickedFiles.push(
-          new File([bytes], name, { type: DOCUMENT_MIME_BY_EXT[ext] || 'application/octet-stream' })
-        );
-      } catch (err) {
-        console.error('Erreur de lecture du fichier', err);
-      }
-    }
-    if (pickedFiles.length > 0) {
-      appendFiles(pickedFiles);
-    }
-  } catch (err) {
-    console.warn('Fallback HTML file input', err);
-    if (fileInputRef.value) {
-      fileInputRef.value.value = '';
-      fileInputRef.value.click();
-    }
+function browseFiles() {
+  if (fileInputRef.value) {
+    fileInputRef.value.value = '';
+    fileInputRef.value.click();
+  }
+}
+
+function openCamera() {
+  if (cameraInputRef.value) {
+    cameraInputRef.value.value = '';
+    cameraInputRef.value.click();
   }
 }
 
@@ -746,5 +740,31 @@ function submitUpload() {
 
 .hidden-input {
   display: none;
+}
+
+@media (max-width: 640px) {
+  .modal-overlay {
+    padding: 0.5rem;
+  }
+
+  .modal-card {
+    max-height: 94dvh;
+    border-radius: 16px;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 0.9rem 1rem;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .modal-footer .btn {
+    flex: 1;
+    justify-content: center;
+  }
 }
 </style>

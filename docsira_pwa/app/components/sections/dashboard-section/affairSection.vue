@@ -95,7 +95,7 @@ export default {
 
     // Manage folder navigation
     function handleGoTo(id:number) {
-      router.push(`/affairs/${id}/`);
+      router.push(`/dashboard/affairs/${id}`);
     }
 
     function handleOpenModal() {

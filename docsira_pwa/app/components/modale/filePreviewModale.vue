@@ -219,9 +219,10 @@ function onReplaceFileChange(event: Event) {
   if (errorMessage) {
     replaceError.value = errorMessage;
   }
-  if (valid.length > 0) {
+  const firstValid = valid[0];
+  if (firstValid) {
     replaceError.value = '';
-    emit('uploadNewVersion', { doc: props.preview.doc, file: valid[0] });
+    emit('uploadNewVersion', { doc: props.preview.doc, file: firstValid });
   }
 }
 
@@ -662,5 +663,53 @@ watch(
 .modal-fade-enter-from,
 .modal-fade-leave-to {
   opacity: 0;
+}
+
+@media (max-width: 768px) {
+  .preview-backdrop {
+    padding: 0;
+  }
+
+  .preview-modal {
+    height: 100dvh;
+    max-width: 100%;
+    border-radius: 0;
+  }
+
+  .preview-header {
+    flex-wrap: wrap;
+    padding: 0.65rem 0.85rem;
+    gap: 0.5rem;
+  }
+
+  .preview-title-box {
+    flex: 1 1 100%;
+  }
+
+  .preview-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .preview-action-btn {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  .preview-body {
+    padding: 0.65rem;
+  }
+
+  .pdf-pages-container :deep(canvas) {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .docx-page {
+    padding: 1.15rem 1rem;
+    min-height: auto;
+  }
 }
 </style>

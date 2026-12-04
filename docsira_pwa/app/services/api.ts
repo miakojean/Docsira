@@ -1,7 +1,25 @@
-import { fetch } from "@tauri-apps/plugin-http";
-import { load } from "@tauri-apps/plugin-store";
+import { load } from "./nativeStore";
 
-const BASE_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").trim().replace(/\/+$/, "");
+let configuredApiBaseUrl = "";
+
+export function setApiBaseUrl(url: string) {
+  configuredApiBaseUrl = String(url || "").trim().replace(/\/+$/, "");
+}
+
+export function resolveApiBaseUrl(): string {
+  if (configuredApiBaseUrl) return configuredApiBaseUrl;
+  try {
+    const config = useRuntimeConfig();
+    const configured = String(config?.public?.apiUrl || "").trim().replace(/\/+$/, "");
+    if (configured) return configured;
+  } catch {
+    // ignore outside Nuxt setup
+  }
+  const envUrl = (import.meta.env.VITE_API_URL || "/api")
+    .trim()
+    .replace(/\/+$/, "");
+  return envUrl;
+}
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 120_000;
@@ -15,8 +33,9 @@ async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await window.fetch(url, { ...init, signal: controller.signal });
   } catch (error: any) {
+    console.error("[DocSira API] Échec requête:", url, error);
     if (error?.name === "AbortError") {
       throw new Error("Le serveur met trop de temps à répondre. Veuillez réessayer.");
     }
@@ -74,11 +93,18 @@ async function refreshAuthToken(): Promise<string | null> {
       const refreshToken = await store.get<string>("refresh_token");
       if (!refreshToken) return null;
 
+      const baseUrl = resolveApiBaseUrl();
+      const refreshHeaders: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (baseUrl.includes("ngrok")) {
+        refreshHeaders["ngrok-skip-browser-warning"] = "true";
+      }
       const response = await fetchWithTimeout(
-        `${BASE_URL}/account/token/refresh/`,
+        `${baseUrl}/account/token/refresh/`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: refreshHeaders,
           body: JSON.stringify({ refresh: refreshToken }),
         },
         REFRESH_TIMEOUT_MS,
@@ -118,10 +144,18 @@ export async function api(
 
   const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
 
+  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const baseUrl = resolveApiBaseUrl();
+
   // Pour un FormData, le Content-Type (avec boundary) doit être posé automatiquement
   const headers: Record<string, string> = isFormData
     ? {}
-    : { "Content-Type": "application/json" };
+    : {
+        "Content-Type": "application/json",
+      };
+  if (baseUrl.includes("ngrok")) {
+    headers["ngrok-skip-browser-warning"] = "true";
+  }
 
   if (requireAuth) {
     try {
@@ -135,13 +169,13 @@ export async function api(
         );
       }
     } catch (error) {
-      console.error("Erreur de lecture du store Tauri :", error);
+      console.error("Erreur de lecture du store local :", error);
     }
   }
 
-  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const url = `${baseUrl}${normalizedEndpoint}`;
   const response = await fetchWithTimeout(
-    `${BASE_URL}${normalizedEndpoint}`,
+    url,
     {
       method,
       headers,
@@ -149,7 +183,10 @@ export async function api(
         data === undefined ? undefined : isFormData ? (data as FormData) : JSON.stringify(data),
     },
     isFormData ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS,
-  );
+  ).catch((err) => {
+    console.error(`[DocSira API] Échec de requête vers ${url} :`, err);
+    throw err;
+  });
 
   // Intercepteur 401 : on tente un refresh puis on relance UNE seule fois
   if (response.status === 401 && requireAuth) {

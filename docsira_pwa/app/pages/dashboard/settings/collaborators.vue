@@ -34,10 +34,16 @@ import collaboratorSettings from '../../../components/sections/settings/collabor
     align-items: stretch;
     flex-direction: column;
     gap: 1rem;
-    overflow: hidden;
+    overflow-y: auto;
     overflow-x: hidden;
     background: #fff;
     scrollbar-width: thin;
+}
+
+@media (max-width: 1023px) {
+  .main-layout {
+    flex-direction: column;
+  }
 }
 
 </style>

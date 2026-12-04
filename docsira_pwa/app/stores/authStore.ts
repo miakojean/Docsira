@@ -99,12 +99,22 @@ export const useAuthStore = defineStore("auth", () => {
     try {
       const response = await api("/account/register/", "POST", payload, { requireAuth: false });
       if (!response.ok) {
-        message.value.errorMessage = "Inscription impossible revoyez vos identifiants";
+        const errorData = await response.json().catch(() => null);
+        if (response.status >= 500) {
+          message.value.errorMessage =
+            errorData?.error || errorData?.detail || `Erreur serveur (${response.status}), veuillez réessayer plus tard`;
+        } else {
+          message.value.errorMessage =
+            errorData?.error || errorData?.detail || "Inscription impossible revoyez vos identifiants";
+        }
         return false;
       }
       return true;
     } catch (error) {
-      message.value.errorMessage = "Erreur serveur, veuillez réessayer plus tard";
+      message.value.errorMessage =
+        error instanceof Error && error.message && !error.message.includes("Failed to fetch")
+          ? error.message
+          : "Impossible de joindre le serveur, veuillez vérifier que le backend est démarré.";
       console.error(error);
       return false;
     } finally {
@@ -119,7 +129,13 @@ export const useAuthStore = defineStore("auth", () => {
       const response = await api("/account/login/", "POST", payload, { requireAuth: false });
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
-        message.value.errorMessage = errorData?.error || "Identifiants incorrects";
+        if (response.status >= 500) {
+          message.value.errorMessage =
+            errorData?.error || errorData?.detail || `Erreur serveur (${response.status}), veuillez réessayer plus tard`;
+        } else {
+          message.value.errorMessage =
+            errorData?.error || errorData?.detail || "Identifiants incorrects";
+        }
         return false;
       }
 
@@ -143,13 +159,20 @@ export const useAuthStore = defineStore("auth", () => {
       isAuthenticated.value = true;
       isHydrated.value = true;
       message.value.succesMessage = "Connexion réussie";
-      const redirect = router.currentRoute.value.query.redirect;
-      const target = typeof redirect === "string" && redirect.startsWith("/") ? redirect : "/dashboard";
-      await router.push(target);
+      try {
+        const redirect = router.currentRoute.value.query.redirect;
+        const target = typeof redirect === "string" && redirect.startsWith("/") ? redirect : "/dashboard";
+        await router.push(target);
+      } catch (navError) {
+        console.error("Erreur de redirection après connexion :", navError);
+      }
       return true;
     } catch (error) {
-      message.value.errorMessage = "Erreur serveur, veuillez réessayer plus tard";
-      console.error(error);
+      message.value.errorMessage =
+        error instanceof Error && error.message && !error.message.includes("Failed to fetch")
+          ? error.message
+          : "Impossible de joindre le serveur, veuillez vérifier que le backend est démarré.";
+      console.error("Erreur Login:", error);
       return false;
     } finally {
       isLoading.value = false;
@@ -252,7 +275,7 @@ export const useAuthStore = defineStore("auth", () => {
       } else if (response.status === 401) {
         await clearAuthSession();
         resetLocalAuthState();
-        router.push("/login");
+        await router.push("/login");
       }
     } catch (error) {
       message.value.errorMessage = "Erreur serveur";
@@ -387,7 +410,6 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   return {
-    router,
     isLoading,
     user,
     isAuthenticated,

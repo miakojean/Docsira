@@ -7,7 +7,7 @@
                 <h3>Paramètres généraux</h3>
             </div>
 
-            <div class="form-body w-full grid grid-cols-3 gap-4">
+            <div class="form-body w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
                 <BaseInput
                     label="Nom d'utilisateur"
@@ -62,7 +62,7 @@
                 <h4>Paramètres de sécurité</h4>
             </div>
 
-            <div class="form-body w-full grid grid-cols-3 gap-4" v-if="changePassword">
+            <div class="form-body w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" v-if="changePassword">
                 <BaseInput
                     label="Mot de passe actuel"
                     placeholder="Entrez votre mot de passe actuel"
@@ -341,5 +341,23 @@ export default {
 .btn-cancel:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .main-section {
+    padding: 0.75rem 0.5rem 2rem;
+    max-width: 100%;
+  }
+
+  .main-form {
+    max-width: 100%;
+    padding: 0.75rem;
+    border-radius: 12px;
+  }
+
+  .form-footer {
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
 }
 </style>

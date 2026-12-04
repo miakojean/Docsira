@@ -8,6 +8,15 @@
           {{ currentDossier.reference_affair || currentDossier.title }}
         </span>
       </div>
+      <button
+        v-if="showMobileClose"
+        type="button"
+        class="icon-btn mobile-close-btn"
+        aria-label="Fermer le panneau"
+        @click="emit('close')"
+      >
+        ×
+      </button>
     </div>
 
     <!-- Recherche (uniquement pour l'arborescence des dossiers) -->
@@ -140,10 +149,12 @@ const props = withDefaults(
     currentDossier?: Dossier | null;
     documents: DossierDocument[];
     activeTab?: 'folders' | 'sira';
+    showMobileClose?: boolean;
   }>(),
   {
     currentDossier: null,
     activeTab: 'folders',
+    showMobileClose: false,
   }
 );
 
@@ -152,6 +163,7 @@ const emit = defineEmits<{
   (e: 'openDetails', doc: DossierDocument): void;
   (e: 'openVersions', doc: DossierDocument): void;
   (e: 'update:activeTab', tab: 'folders' | 'sira'): void;
+  (e: 'close'): void;
 }>();
 
 const router = useRouter();
@@ -532,9 +544,24 @@ onMounted(async () => {
   height: 1rem;
 }
 
+.mobile-close-btn {
+  display: none;
+  font-size: 1.35rem;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+}
+
 @media (max-width: 1023px) {
+  .mobile-close-btn {
+    display: inline-flex;
+  }
+
   .tree-panel {
-    display: none;
+    width: min(340px, 88vw);
+    max-width: 100%;
+    height: 100%;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
   }
 }
 </style>
