@@ -100,7 +100,11 @@ onMounted(() => {
   isStandalone.value =
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-  isMobileScreen.value = window.matchMedia('(max-width: 1023px)').matches;
+  const mq = window.matchMedia('(max-width: 1023px)');
+  isMobileScreen.value = mq.matches;
+  mq.addEventListener('change', (e) => {
+    isMobileScreen.value = e.matches;
+  });
   isIos.value = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
 
   window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -119,7 +123,7 @@ onUnmounted(() => {
   position: fixed;
   left: 0.75rem;
   right: 0.75rem;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   z-index: 98;
   background: #002945;
   color: #ffffff;

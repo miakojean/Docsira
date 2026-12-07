@@ -4,84 +4,23 @@
       <div v-if="preview" class="preview-backdrop" @click.self="$emit('close')">
         <div class="preview-modal">
           <div class="preview-header">
+            <button
+              type="button"
+              class="mobile-back-btn"
+              aria-label="Fermer l'aperçu"
+              @click="$emit('close')"
+            >
+              ←
+            </button>
             <div class="preview-title-box truncate">
               <h3 class="preview-title truncate">{{ preview.title }}</h3>
               <span v-if="preview.doc || (preview.kind === 'pdf' && pdfPageCount > 0) || preview.kind === 'docx' || preview.kind === 'image'" class="preview-meta-text">
                 <template v-if="preview.doc">v{{ preview.doc.version || 1 }}</template>
                 <template v-if="preview.doc && ((preview.kind === 'pdf' && pdfPageCount > 0) || preview.kind === 'docx' || preview.kind === 'image')"> · </template>
-                <template v-if="preview.kind === 'pdf' && pdfPageCount > 0">{{ pdfPageCount }} page{{ pdfPageCount > 1 ? 's' : '' }}</template>
+                <template v-if="preview.kind === 'pdf' && pdfPageCount > 0">{{ pdfPageCount }} p.</template>
                 <template v-else-if="preview.kind === 'docx'">Word</template>
                 <template v-else-if="preview.kind === 'image'">Image</template>
               </span>
-            </div>
-
-            <div class="preview-actions">
-              <!-- Contrôles de zoom pour PDF -->
-              <div v-if="preview.kind === 'pdf' && pdfPageCount > 0" class="zoom-controls">
-                <button
-                  type="button"
-                  class="zoom-btn"
-                  title="Zoom arrière"
-                  :disabled="pdfScale <= 0.6"
-                  @click="changeZoom(-0.2)"
-                >
-                  −
-                </button>
-                <span class="zoom-label">{{ Math.round(pdfScale * 100) }}%</span>
-                <button
-                  type="button"
-                  class="zoom-btn"
-                  title="Zoom avant"
-                  :disabled="pdfScale >= 2.4"
-                  @click="changeZoom(0.2)"
-                >
-                  +
-                </button>
-              </div>
-
-              <button
-                v-if="preview.doc && allowNewVersion"
-                type="button"
-                class="preview-action-btn is-replace"
-                title="Téléverser une nouvelle version pour remplacer ce document"
-                :disabled="isUploadingVersion"
-                @click="triggerReplaceFile"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-4">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
-                </svg>
-                <span>{{ isUploadingVersion ? 'Envoi...' : `Nouvelle version (v${(preview.doc.version || 1) + 1})` }}</span>
-              </button>
-
-              <input
-                v-if="preview.doc && allowNewVersion"
-                ref="replaceInputRef"
-                type="file"
-                :accept="ALLOWED_DOCUMENT_ACCEPT"
-                class="hidden-file-input"
-                @change="onReplaceFileChange"
-              />
-
-              <button
-                v-if="preview.doc"
-                type="button"
-                class="preview-action-btn"
-                title="Télécharger"
-                @click="$emit('download', preview.doc)"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-4">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                </svg>
-                <span>Télécharger</span>
-              </button>
-              <button
-                type="button"
-                class="preview-close-btn"
-                aria-label="Fermer"
-                @click="$emit('close')"
-              >
-                ×
-              </button>
             </div>
           </div>
 
@@ -90,7 +29,13 @@
             <button type="button" class="preview-error-close" @click="replaceError = ''">×</button>
           </div>
 
-          <div class="preview-body" :class="{ 'is-document-bg': preview.kind === 'pdf' || preview.kind === 'docx' }">
+          <div
+            class="preview-body"
+            :class="{ 'is-document-bg': preview.kind === 'pdf' || preview.kind === 'docx' }"
+            @touchstart.passive="onPinchStart"
+            @touchmove.passive="onPinchMove"
+            @touchend="onPinchEnd"
+          >
             <!-- Chargement -->
             <div v-if="preview.kind === 'loading' || isRenderingPdf" class="preview-state">
               <LogoLoader size="md" label="Chargement de l'aperçu..." />
@@ -102,6 +47,7 @@
               :src="preview.url"
               :alt="preview.title"
               class="preview-img"
+              :style="{ transform: `scale(${imageZoom})`, transformOrigin: 'center center' }"
             />
 
             <!-- PDF rendu via pdfjs-dist -->
@@ -130,6 +76,70 @@
               </button>
             </div>
           </div>
+
+          <!-- Barre d'outils inférieure (Thumb Zone) -->
+          <div class="preview-thumb-bar">
+            <div v-if="(preview.kind === 'pdf' && pdfPageCount > 0) || preview.kind === 'image'" class="thumb-zoom-group">
+              <button
+                type="button"
+                class="thumb-btn"
+                aria-label="Zoom arrière"
+                :disabled="preview.kind === 'image' ? imageZoom <= 0.6 : pdfScale <= 0.6"
+                @click="preview.kind === 'image' ? changeImageZoom(-0.2) : changeZoom(-0.2)"
+              >
+                −
+              </button>
+              <span class="thumb-zoom-val">
+                {{ Math.round((preview.kind === 'image' ? imageZoom : pdfScale) * 100) }}%
+              </span>
+              <button
+                type="button"
+                class="thumb-btn"
+                aria-label="Zoom avant"
+                :disabled="preview.kind === 'image' ? imageZoom >= 2.4 : pdfScale >= 2.4"
+                @click="preview.kind === 'image' ? changeImageZoom(0.2) : changeZoom(0.2)"
+              >
+                +
+              </button>
+            </div>
+
+            <div class="thumb-actions-group">
+              <button
+                v-if="preview.doc && allowNewVersion"
+                type="button"
+                class="thumb-pill is-replace"
+                :disabled="isUploadingVersion"
+                @click="triggerReplaceFile"
+              >
+                {{ isUploadingVersion ? 'Envoi...' : `v${(preview.doc.version || 1) + 1}` }}
+              </button>
+              <input
+                v-if="preview.doc && allowNewVersion"
+                ref="replaceInputRef"
+                type="file"
+                :accept="ALLOWED_DOCUMENT_ACCEPT"
+                class="hidden-file-input"
+                @change="onReplaceFileChange"
+              />
+              <button
+                v-if="canNativeShare && preview.doc"
+                type="button"
+                class="thumb-pill"
+                :disabled="isSharingDoc"
+                @click="shareCurrentDoc"
+              >
+                {{ isSharingDoc ? '...' : 'Partager' }}
+              </button>
+              <button
+                v-if="preview.doc"
+                type="button"
+                class="thumb-pill is-primary"
+                @click="$emit('download', preview.doc)"
+              >
+                Télécharger
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </Transition>
@@ -139,8 +149,9 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import type { DossierDocument } from '../../stores/documentStore';
-import { ALLOWED_DOCUMENT_ACCEPT, filterAllowedDocuments } from '../../helpers/documentFormats';
+import { useDocumentStore, type DossierDocument } from '../../stores/documentStore';
+import { ALLOWED_DOCUMENT_ACCEPT, DOCUMENT_MIME_BY_EXT, filterAllowedDocuments } from '../../helpers/documentFormats';
+import { useMobileDevice } from '../../composables/useMobileDevice';
 import LogoLoader from '../tools/LogoLoader.vue';
 
 let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
@@ -189,6 +200,89 @@ const isRenderingPdf = ref(false);
 const pdfError = ref('');
 const pdfPageCount = ref(0);
 const pdfScale = ref(1.2);
+const imageZoom = ref(1);
+const isSharingDoc = ref(false);
+const docStore = useDocumentStore();
+const { canNativeShare, canShareFiles, shareNative } = useMobileDevice();
+
+let pinchStartDistance: number | null = null;
+let pinchBaseZoom = 1;
+
+function touchDistance(t1: Touch, t2: Touch): number {
+  return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+}
+
+function onPinchStart(event: TouchEvent) {
+  if (event.touches.length !== 2) return;
+  const t1 = event.touches[0];
+  const t2 = event.touches[1];
+  if (!t1 || !t2) return;
+  pinchStartDistance = touchDistance(t1, t2);
+  pinchBaseZoom = props.preview?.kind === 'image' ? imageZoom.value : pdfScale.value;
+}
+
+function onPinchMove(event: TouchEvent) {
+  if (pinchStartDistance === null || event.touches.length !== 2) return;
+  const t1 = event.touches[0];
+  const t2 = event.touches[1];
+  if (!t1 || !t2) return;
+  const dist = touchDistance(t1, t2);
+  const ratio = dist / pinchStartDistance;
+  const clamped = Math.min(2.4, Math.max(0.6, Number((pinchBaseZoom * ratio).toFixed(2))));
+  if (props.preview?.kind === 'image') {
+    imageZoom.value = clamped;
+  } else if (props.preview?.kind === 'pdf') {
+    pdfScale.value = Number(clamped.toFixed(1));
+  }
+}
+
+function onPinchEnd() {
+  pinchStartDistance = null;
+}
+
+function changeImageZoom(delta: number) {
+  imageZoom.value = Math.min(2.4, Math.max(0.6, Number((imageZoom.value + delta).toFixed(1))));
+}
+
+async function shareCurrentDoc() {
+  if (!props.preview) return;
+  const doc = props.preview.doc;
+  isSharingDoc.value = true;
+  try {
+    if (doc) {
+      const ext = (doc.extension || '').replace(/^\./, '').toLowerCase();
+      const mime = DOCUMENT_MIME_BY_EXT[ext] || 'application/octet-stream';
+      const fileName = doc.file_name || `${doc.title || 'document'}${ext ? `.${ext}` : ''}`;
+
+      let blob: Blob | null = null;
+      if (props.preview.data) {
+        blob = new Blob([props.preview.data], { type: mime });
+      } else {
+        const fetched = await docStore.fetchFileBlob(doc.id);
+        if (fetched) blob = new Blob([fetched], { type: mime });
+      }
+
+      if (blob) {
+        const file = new File([blob], fileName, { type: mime });
+        if (canShareFiles([file])) {
+          await shareNative({
+            files: [file],
+            title: props.preview.title,
+          });
+          return;
+        }
+      }
+    }
+
+    await shareNative({
+      title: props.preview.title,
+      text: doc?.file_name || props.preview.title,
+      url: window.location.href,
+    });
+  } finally {
+    isSharingDoc.value = false;
+  }
+}
 let renderGeneration = 0;
 let activeLoadingTask: { destroy: () => Promise<void> } | null = null;
 
@@ -332,6 +426,7 @@ watch(
   () => props.preview?.doc?.id,
   () => {
     pdfScale.value = 1.2;
+    imageZoom.value = 1;
     replaceError.value = '';
   }
 );
@@ -342,20 +437,20 @@ watch(
   position: fixed;
   inset: 0;
   z-index: 10000;
-  background: rgba(15, 23, 42, 0.65);
+  background: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(4px);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  padding: 1.5rem;
+  padding: 0;
 }
 
 .preview-modal {
   width: 100%;
-  max-width: 980px;
-  height: 88vh;
+  max-width: 720px;
+  height: 100dvh;
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -363,34 +458,131 @@ watch(
 }
 
 .preview-header {
-  padding: 0.9rem 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0.85rem 0.55rem;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 0.65rem;
   flex-shrink: 0;
+  background: #ffffff;
+}
+
+.mobile-back-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 1.15rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
 }
 
 .preview-title-box {
+  flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
 .preview-title {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #111827;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #002945;
 }
 
 .preview-meta-text {
   flex-shrink: 0;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.48rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #005792;
+}
+
+.preview-thumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.6rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.thumb-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #f1f5f9;
+  border-radius: 10px;
+  padding: 0.2rem 0.3rem;
+}
+
+.thumb-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.thumb-btn:disabled {
+  opacity: 0.4;
+}
+
+.thumb-zoom-val {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #334155;
+  min-width: 40px;
+  text-align: center;
+}
+
+.thumb-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.thumb-pill {
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.thumb-pill.is-replace {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.thumb-pill.is-primary {
+  background: #005792;
+  border-color: #005792;
+  color: #ffffff;
 }
 
 .hidden-file-input {

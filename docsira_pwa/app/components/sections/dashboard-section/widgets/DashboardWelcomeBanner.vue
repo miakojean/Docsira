@@ -1,245 +1,192 @@
 <template>
-  <section class="hireism-banner">
-    <div class="banner-left">
-      <h3 class="banner-heading">Bonjour {{ displayName }}</h3>
-      <p class="banner-desc">
-        Vous avez <strong>{{ completedDossiers }}</strong> dossier{{ completedDossiers > 1 ? 's' : '' }} terminé{{ completedDossiers > 1 ? 's' : '' }}
-        ({{ completedPercentage }}%) et <strong>{{ archivedDossiers }}</strong> archivé{{ archivedDossiers > 1 ? 's' : '' }} sur {{ totalDossiers }}.
-        Accédez directement à vos espaces de travail :
-      </p>
-
-      <nav class="banner-actions" data-tour="dashboard-cards" aria-label="Liens rapides DocSira">
-        <button
-          type="button"
-          class="btn-white-cta"
-          @click="emit('navigate', '/dashboard/affairs')"
-        >
-          Workspace
-        </button>
-
-        <button
-          v-if="showMySpace"
-          type="button"
-          class="btn-glass-link"
-          @click="emit('navigate', '/dashboard/mySpace')"
-        >
-          Mon espace
-        </button>
-
-        <button
-          type="button"
-          class="btn-glass-link"
-          @click="emit('navigate', '/dashboard/archives')"
-        >
-          Archives
-        </button>
-      </nav>
+  <section class="mobile-welcome">
+    <div class="greeting-card">
+      <div class="greeting-copy">
+        <span class="greeting-date">{{ formattedToday }}</span>
+        <h2 class="greeting-title">Bonjour {{ firstName }}</h2>
+      </div>
+      <span class="summary-chip">
+        {{ workspaceDocumentsCount }} doc{{ workspaceDocumentsCount > 1 ? 's' : '' }} · {{ totalDossiers }} dossier{{ totalDossiers > 1 ? 's' : '' }}
+      </span>
     </div>
 
-    <div class="banner-right" aria-hidden="true">
-      <div class="petal petal-one"></div>
-      <div class="petal petal-two"></div>
-      <div class="art-frame">
-        <img :src="workspaceSvg" alt="" class="art-img" />
-      </div>
+    <div class="kpi-strip" data-tour="dashboard-cards">
+      <button
+        type="button"
+        class="kpi-tile is-docs"
+        @click="emit('focus-documents')"
+      >
+        <span class="kpi-val">{{ workspaceDocumentsCount }}</span>
+        <span class="kpi-label">Documents actifs</span>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-tile is-progress"
+        @click="emit('navigate', '/dashboard/affairs?statut=EN_COURS')"
+      >
+        <span class="kpi-val">{{ activeDossiers }}</span>
+        <span class="kpi-label">Dossiers en cours</span>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-tile is-done"
+        @click="emit('navigate', '/dashboard/affairs?statut=TERMINE')"
+      >
+        <span class="kpi-val">{{ completedDossiers }}</span>
+        <span class="kpi-label">Terminés</span>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-tile is-deadlines"
+        @click="emit('focus-deadlines')"
+      >
+        <span class="kpi-val">{{ todayDeadlinesCount }}</span>
+        <span class="kpi-label">Échéances du jour</span>
+      </button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import workspaceSvg from '../../../../assets/assets/svg/undraw_shared-workspace_6y9d.svg';
 
 const props = withDefaults(
   defineProps<{
     userName?: string;
-    showMySpace?: boolean;
     totalDossiers?: number;
+    activeDossiers?: number;
     completedDossiers?: number;
-    completedPercentage?: number;
-    archivedDossiers?: number;
+    workspaceDocumentsCount?: number;
+    todayDeadlinesCount?: number;
   }>(),
   {
     userName: '',
-    showMySpace: true,
     totalDossiers: 0,
+    activeDossiers: 0,
     completedDossiers: 0,
-    completedPercentage: 0,
-    archivedDossiers: 0,
-  },
+    workspaceDocumentsCount: 0,
+    todayDeadlinesCount: 0,
+  }
 );
 
 const emit = defineEmits<{
   (e: 'navigate', path: string): void;
+  (e: 'focus-deadlines'): void;
+  (e: 'focus-documents'): void;
 }>();
 
-const displayName = computed(() => props.userName?.trim() || 'Collaborateur');
+const firstName = computed(() => {
+  const cleaned = props.userName?.trim() || '';
+  if (!cleaned) return 'Collaborateur';
+  return cleaned.split(/\s+/)[0] || cleaned;
+});
+
+const formattedToday = computed(() => {
+  const txt = new Date().toLocaleDateString('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+});
 </script>
 
 <style scoped>
-.hireism-banner {
-  position: relative;
+.mobile-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.greeting-card {
+  background: linear-gradient(125deg, #002945 0%, #005792 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
-  padding: 1.5rem 1.75rem;
-  border-radius: 16px;
-  background: linear-gradient(125deg, #002945 0%, #005792 54%, #325aaf 100%);
-  color: #ffffff;
-  overflow: hidden;
-  box-shadow: 0 12px 28px rgba(0, 87, 146, 0.24);
+  gap: 0.75rem;
+  box-shadow: 0 8px 22px rgba(0, 87, 146, 0.2);
 }
 
-.banner-left {
-  position: relative;
-  z-index: 2;
-  flex: 1;
+.greeting-copy {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.18rem;
 }
 
-.banner-heading {
+.greeting-date {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.greeting-title {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.22rem;
   font-weight: 700;
-  line-height: 1.25;
   color: #ffffff;
-  text-align: left;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.banner-desc {
-  margin: 0;
-  max-width: 500px;
-  font-size: 0.84rem;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.banner-desc strong {
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.banner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.25rem;
-}
-
-.btn-white-cta {
-  padding: 0.48rem 1rem;
-  border-radius: 8px;
-  border: 1px solid #ffffff;
-  background: #ffffff;
-  color: var(--primary-color, #005792);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
-  transition: transform 0.15s ease, background-color 0.15s ease;
-}
-
-.btn-white-cta:hover {
-  background: #f8fafc;
-  transform: translateY(-1px);
-}
-
-.btn-glass-link {
-  padding: 0.46rem 0.92rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  backdrop-filter: blur(4px);
-  transition: transform 0.15s ease, background-color 0.15s ease;
-}
-
-.btn-glass-link:hover {
-  background: rgba(255, 255, 255, 0.24);
-  transform: translateY(-1px);
-}
-
-.banner-right {
-  position: relative;
-  z-index: 1;
-  width: 175px;
-  height: 118px;
+.summary-chip {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.petal {
-  position: absolute;
+  padding: 0.32rem 0.65rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
-.petal-one {
-  width: 110px;
-  height: 140px;
-  right: 12px;
-  top: -10px;
-  transform: rotate(22deg);
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
 }
 
-.petal-two {
-  width: 96px;
-  height: 130px;
-  right: 54px;
-  top: 6px;
-  transform: rotate(-18deg);
-  background: rgba(147, 197, 253, 0.24);
-}
-
-.art-frame {
-  position: relative;
-  z-index: 2;
-  width: 116px;
-  height: 116px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.95);
-  padding: 0.75rem;
+.kpi-tile {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 0.78rem 0.85rem;
+  min-height: 76px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease;
 }
 
-.art-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.kpi-tile:active {
+  transform: scale(0.98);
 }
 
-@media (max-width: 720px) {
-  .hireism-banner {
-    padding: 1.25rem;
-  }
-
-  .banner-right {
-    display: none;
-  }
+.kpi-val {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: var(--brand-dark, #002945);
+  line-height: 1;
 }
 
-@media (max-width: 640px) {
-  .banner-heading {
-    font-size: 1.2rem;
-  }
-
-  .btn-white-cta,
-  .btn-glass-link {
-    min-height: 38px;
-    padding: 0.5rem 0.95rem;
-  }
+.kpi-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.15;
 }
 </style>

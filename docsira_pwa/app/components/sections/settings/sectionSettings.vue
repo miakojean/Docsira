@@ -1,363 +1,456 @@
 <template>
-    <section class="main-section w-full flex flex-col justify-center items-center gap-4">
+  <section class="settings-mobile">
+    <form id="profile-settings-form" class="settings-card" @submit.prevent="editProfile">
+      <div class="card-header">
+        <h3 class="card-title">Paramètres généraux</h3>
+        <span class="card-subtitle">Informations de votre compte DocSira</span>
+      </div>
 
-        <form class="main-form" @submit.prevent="editProfile">
+      <div class="single-col-fields">
+        <BaseInput
+          label="Nom d'utilisateur"
+          v-model="user.username"
+        />
 
-            <div class="form-header w-full">
-                <h3>Paramètres généraux</h3>
-            </div>
+        <BaseInput
+          label="Email"
+          type="email"
+          v-model="user.email"
+        />
 
-            <div class="form-body w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <BaseInput
+          label="Type de compte"
+          v-model="user.account_type"
+          disabled
+        />
 
-                <BaseInput
-                    label="Nom d'utilisateur"
-                    v-model="user.username"
-                />
+        <BaseInput
+          label="Nom du responsable"
+          v-model="user.last_name"
+        />
 
-                <BaseInput
-                    label="Email"
-                    v-model="user.email"
-                />
+        <BaseInput
+          label="Prénoms du responsable"
+          v-model="user.first_name"
+        />
+      </div>
 
-                <BaseInput
-                    label="Type de compte"
-                    v-model="user.account_type"
-                    disabled
-                />
+      <div class="form-footer-inline">
+        <button
+          type="submit"
+          class="btn-primary-full"
+          :disabled="authStore.isLoading || !isOnline"
+        >
+          {{ authStore.isLoading ? 'Enregistrement...' : 'Enregistrer le profil' }}
+        </button>
+      </div>
+    </form>
 
-                <BaseInput
-                    label="Nom du responsable"
-                    v-model="user.last_name"
-                />
+    <form class="settings-card" @submit.prevent="handleChangePassword">
+      <div
+        v-if="user.account_type === 'collaborator' && !user.has_changed_password"
+        class="attention-banner"
+      >
+        <span>Pensez à changer votre mot de passe si vous avez été invité !</span>
+      </div>
 
-                <BaseInput
-                    label="Prenoms du responsable"
-                    v-model="user.first_name"
-                />
+      <div class="card-header">
+        <h3 class="card-title">Sécurité du compte</h3>
+        <span class="card-subtitle">Modifiez votre mot de passe d'accès</span>
+      </div>
 
-            </div>
+      <div v-if="changePassword" class="single-col-fields">
+        <BaseInput
+          label="Mot de passe actuel"
+          placeholder="Entrez votre mot de passe actuel"
+          type="password"
+          autocomplete="current-password"
+          :showPasswordToggle="true"
+          v-model="passwordForm.old_password"
+          :errorMessage="errors.old_password"
+        />
 
-            <div class="form-footer w-full flex justify-end">
+        <BaseInput
+          label="Nouveau mot de passe"
+          placeholder="Au moins 8 caractères"
+          type="password"
+          autocomplete="new-password"
+          :showPasswordToggle="true"
+          v-model="passwordForm.new_password"
+          :errorMessage="errors.new_password"
+        />
 
-                <formButton
-                    :disabled="authStore.isLoading"
-                    label="Enregistrer"
-                    type="submit"
-                />
-            </div>
+        <BaseInput
+          label="Confirmer le nouveau mot de passe"
+          placeholder="Confirmez le nouveau mot de passe"
+          type="password"
+          autocomplete="new-password"
+          :showPasswordToggle="true"
+          v-model="passwordForm.confirm_password"
+          :errorMessage="errors.confirm_password"
+        />
+      </div>
 
-        </form>
+      <p v-if="errorMessage" class="feedback error">{{ errorMessage }}</p>
+      <p v-if="successMessage" class="feedback success">{{ successMessage }}</p>
 
-        <form class="main-form" @submit.prevent="handleChangePassword">
-            <div class="attention-paragraph w-full flex justify-start gap-4" v-if="user.account_type === 'collaborator' && !user.has_changed_password">
-                <p>Pensez à changer votre mot de passe si vous aviez été invité !</p>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                     stroke-width="1.5" stroke="currentColor" class="size-6">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
-                </svg>
-            </div>
+      <div class="security-actions">
+        <button
+          v-if="!changePassword"
+          type="button"
+          class="btn-outline-full"
+          :disabled="isDisabled || !isOnline"
+          @click="togglePasswordForm"
+        >
+          Changer mon mot de passe
+        </button>
 
-            <div class="form-header w-full">
-                <h4>Paramètres de sécurité</h4>
-            </div>
+        <template v-else>
+          <div class="two-btn-row">
+            <button
+              type="button"
+              class="btn-outline-full"
+              :disabled="isDisabled"
+              @click="togglePasswordForm"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              class="btn-primary-full"
+              :disabled="isDisabled || !isOnline"
+            >
+              {{ isDisabled ? 'Enregistrement...' : 'Enregistrer' }}
+            </button>
+          </div>
+        </template>
+      </div>
+    </form>
 
-            <div class="form-body w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" v-if="changePassword">
-                <BaseInput
-                    label="Mot de passe actuel"
-                    placeholder="Entrez votre mot de passe actuel"
-                    type="password"
-                    autocomplete="current-password"
-                    v-model="passwordForm.old_password"
-                    :errorMessage="errors.old_password"
-                />
-
-                <BaseInput
-                    label="Nouveau mot de passe"
-                    placeholder="Entrez le nouveau mot de passe"
-                    type="password"
-                    autocomplete="new-password"
-                    v-model="passwordForm.new_password"
-                    :errorMessage="errors.new_password"
-                />
-
-                <BaseInput
-                    label="Confirmer le nouveau mot de passe"
-                    placeholder="Confirmez le nouveau mot de passe"
-                    type="password"
-                    autocomplete="new-password"
-                    v-model="passwordForm.confirm_password"
-                    :errorMessage="errors.confirm_password"
-                />
-            </div>
-
-            <!-- Feedback messages -->
-            <p v-if="errorMessage" class="feedback error">{{ errorMessage }}</p>
-            <p v-if="successMessage" class="feedback success">{{ successMessage }}</p>
-
-            <div class="form-footer w-full flex justify-end gap-4">
-                <addButton
-                    :disabled="isDisabled"
-                    label="Changer mot de passe"
-                    type="button"
-                    @click="togglePasswordForm"
-                    v-if="!changePassword"
-                />
-
-                <template v-else>
-                    <button
-                        type="button"
-                        class="btn-cancel"
-                        :disabled="isDisabled"
-                        @click="togglePasswordForm"
-                    >
-                        Annuler
-                    </button>
-
-                    <formButton
-                        :disabled="isDisabled"
-                        label="Enregistrer"
-                        type="submit"
-                    />
-                </template>
-            </div>
-        </form>
-
-    </section>
+    <!-- Barre Enregistrer collée en bas d'écran lors de la modification d'un champ -->
+    <Transition name="sticky-bar">
+      <div v-if="isProfileDirty && !changePassword" class="sticky-save-bar">
+        <button
+          type="submit"
+          form="profile-settings-form"
+          class="btn-primary-full"
+          :disabled="authStore.isLoading || !isOnline"
+        >
+          {{ authStore.isLoading ? 'Enregistrement...' : 'Enregistrer les modifications' }}
+        </button>
+      </div>
+    </Transition>
+  </section>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useAuthStore } from '../../../stores/authStore';
-
+import { useConfigureMobileHeader } from '../../../composables/useMobileHeader';
+import { useNetworkStatus } from '../../../services/network';
 import BaseInput from '../../BaseInput/BaseInput.vue';
-import formButton from '../../buttons/formButton.vue';
-import addButton from '../../buttons/addButton.vue';
 
-export default {
-    components: { BaseInput, formButton, addButton },
-    emits: ['update'],
+const emit = defineEmits<{
+  (e: 'update'): void;
+}>();
 
-    setup(_props, { emit }) {
-        const authStore = useAuthStore();
+const authStore = useAuthStore();
+const { isOnline } = useNetworkStatus();
 
-        const user = computed({
-            get: () => authStore.user,
-            set: (value) => { authStore.user = value; },
-        });
+useConfigureMobileHeader(() => ({
+  title: 'Paramètres',
+  showBack: true,
+  backTo: '/dashboard',
+}));
 
-        const passwordForm = reactive({
-            old_password: '',
-            new_password: '',
-            confirm_password: '',
-        });
+const user = computed({
+  get: () => authStore.user,
+  set: (value) => {
+    authStore.user = value;
+  },
+});
 
-        const errors = reactive({
-            old_password: '',
-            new_password: '',
-            confirm_password: '',
-        });
+const savedSnapshot = ref({
+  username: '',
+  email: '',
+  first_name: '',
+  last_name: '',
+});
 
-        const isDisabled = ref(false);
-        const changePassword = ref(false);
-        const errorMessage = ref('');
-        const successMessage = ref('');
+function syncSnapshot() {
+  savedSnapshot.value = {
+    username: authStore.user?.username || '',
+    email: authStore.user?.email || '',
+    first_name: authStore.user?.first_name || '',
+    last_name: authStore.user?.last_name || '',
+  };
+}
 
-        /* ---------- Profile ---------- */
-        async function editProfile() {
-            try {
-                isDisabled.value = true;
-                await authStore.editProfile({ ...authStore.user, ...user.value });
-                emit('update');
-            } catch (error) {
-                console.error(error);
-            } finally {
-                isDisabled.value = false;
-            }
-        }
+const isProfileDirty = computed(() => {
+  const u = authStore.user;
+  return (
+    (u?.username || '') !== savedSnapshot.value.username ||
+    (u?.email || '') !== savedSnapshot.value.email ||
+    (u?.first_name || '') !== savedSnapshot.value.first_name ||
+    (u?.last_name || '') !== savedSnapshot.value.last_name
+  );
+});
 
-        /* ---------- Password helpers ---------- */
-        function resetPasswordForm() {
-            passwordForm.old_password = '';
-            passwordForm.new_password = '';
-            passwordForm.confirm_password = '';
-            errors.old_password = '';
-            errors.new_password = '';
-            errors.confirm_password = '';
-            errorMessage.value = '';
-            successMessage.value = '';
-        }
+const passwordForm = reactive({
+  old_password: '',
+  new_password: '',
+  confirm_password: '',
+});
 
-        function togglePasswordForm() {
-            changePassword.value = !changePassword.value;
-            resetPasswordForm();
-        }
+const errors = reactive({
+  old_password: '',
+  new_password: '',
+  confirm_password: '',
+});
 
-        /**
-         * Validates the password form.
-         * @returns true if valid, false otherwise.
-         */
-        function validatePasswordForm(): boolean {
-            // Reset field errors
-            errors.old_password = '';
-            errors.new_password = '';
-            errors.confirm_password = '';
-            errorMessage.value = '';
+const isDisabled = ref(false);
+const changePassword = ref(false);
+const errorMessage = ref('');
+const successMessage = ref('');
 
-            let isValid = true;
+async function editProfile() {
+  if (!isOnline.value) return;
+  try {
+    isDisabled.value = true;
+    await authStore.editProfile({ ...authStore.user, ...user.value });
+    syncSnapshot();
+    emit('update');
+  } catch (error) {
+    console.error(error);
+  } finally {
+    isDisabled.value = false;
+  }
+}
 
-            if (!passwordForm.old_password) {
-                errors.old_password = 'Le mot de passe actuel est requis.';
-                isValid = false;
-            }
+function resetPasswordForm() {
+  passwordForm.old_password = '';
+  passwordForm.new_password = '';
+  passwordForm.confirm_password = '';
+  errors.old_password = '';
+  errors.new_password = '';
+  errors.confirm_password = '';
+  errorMessage.value = '';
+  successMessage.value = '';
+}
 
-            if (!passwordForm.new_password) {
-                errors.new_password = 'Le nouveau mot de passe est requis.';
-                isValid = false;
-            } else if (passwordForm.new_password.length < 8) {
-                errors.new_password = 'Le mot de passe doit contenir au moins 8 caractères.';
-                isValid = false;
-            } else if (passwordForm.new_password === passwordForm.old_password) {
-                errors.new_password = "Le nouveau mot de passe doit être différent de l'ancien.";
-                isValid = false;
-            }
+function togglePasswordForm() {
+  changePassword.value = !changePassword.value;
+  resetPasswordForm();
+}
 
-            if (!passwordForm.confirm_password) {
-                errors.confirm_password = 'Veuillez confirmer le nouveau mot de passe.';
-                isValid = false;
-            } else if (passwordForm.new_password !== passwordForm.confirm_password) {
-                errors.confirm_password = 'Les mots de passe ne correspondent pas.';
-                isValid = false;
-            }
+function validatePasswordForm(): boolean {
+  errors.old_password = '';
+  errors.new_password = '';
+  errors.confirm_password = '';
+  errorMessage.value = '';
 
-            return isValid;
-        }
+  let isValid = true;
+  if (!passwordForm.old_password) {
+    errors.old_password = 'Le mot de passe actuel est requis.';
+    isValid = false;
+  }
+  if (!passwordForm.new_password) {
+    errors.new_password = 'Le nouveau mot de passe est requis.';
+    isValid = false;
+  } else if (passwordForm.new_password.length < 8) {
+    errors.new_password = 'Le mot de passe doit contenir au moins 8 caractères.';
+    isValid = false;
+  } else if (passwordForm.new_password === passwordForm.old_password) {
+    errors.new_password = "Le nouveau mot de passe doit être différent de l'ancien.";
+    isValid = false;
+  }
+  if (!passwordForm.confirm_password) {
+    errors.confirm_password = 'Veuillez confirmer le nouveau mot de passe.';
+    isValid = false;
+  } else if (passwordForm.new_password !== passwordForm.confirm_password) {
+    errors.confirm_password = 'Les mots de passe ne correspondent pas.';
+    isValid = false;
+  }
+  return isValid;
+}
 
-        /* ---------- Password submit ---------- */
-        async function handleChangePassword() {
-            successMessage.value = '';
-            errorMessage.value = '';
+async function handleChangePassword() {
+  successMessage.value = '';
+  errorMessage.value = '';
+  if (!validatePasswordForm()) return;
 
-            if (!validatePasswordForm()) {
-                return;
-            }
+  try {
+    isDisabled.value = true;
+    const passwordChanged = await authStore.ChangePassword({
+      old_password: passwordForm.old_password,
+      new_password: passwordForm.new_password,
+      confirm_password: passwordForm.confirm_password,
+    });
 
-            try {
-                isDisabled.value = true;
-                const passwordChanged = await authStore.ChangePassword({
-                    old_password: passwordForm.old_password,
-                    new_password: passwordForm.new_password,
-                    confirm_password: passwordForm.confirm_password,
-                });
+    if (!passwordChanged) {
+      errorMessage.value = authStore.message.errorMessage;
+      return;
+    }
 
-                if (!passwordChanged) {
-                    errorMessage.value = authStore.message.errorMessage;
-                    return;
-                }
+    resetPasswordForm();
+    successMessage.value = 'Mot de passe modifié avec succès.';
+    changePassword.value = false;
+    emit('update');
+  } catch (error: any) {
+    console.error(error);
+    errorMessage.value =
+      error?.response?.data?.message ||
+      'Une erreur est survenue lors du changement de mot de passe.';
+  } finally {
+    isDisabled.value = false;
+  }
+}
 
-                resetPasswordForm();
-                successMessage.value = 'Mot de passe modifié avec succès.';
-                changePassword.value = false; // close the form
-                emit('update');
-            } catch (error: any) {
-                console.error(error);
-                errorMessage.value =
-                    error?.response?.data?.message ||
-                    'Une erreur est survenue lors du changement de mot de passe.';
-            } finally {
-                isDisabled.value = false;
-            }
-        }
-
-        onMounted(() => {
-            authStore.fetchUserProfile();
-        });
-
-        return {
-            authStore,
-            changePassword,
-            passwordForm,
-            errors,
-            errorMessage,
-            successMessage,
-            handleChangePassword,
-            togglePasswordForm,
-            user,
-            editProfile,
-            isDisabled,
-        };
-    },
-};
+onMounted(async () => {
+  await authStore.fetchUserProfile();
+  syncSnapshot();
+});
 </script>
 
 <style scoped>
-.main-form{
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 1rem;
-    background: #fff;
+.settings-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.9rem 0.85rem 3.5rem;
+  background: var(--bg-app, #f4f6fa);
+  flex: 1;
 }
 
-.main-section h3{
-    width: 100%;
-    text-align: left;
+.settings-card {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
-.attention-paragraph{
-    border-radius: 4px;
-    padding: 0.8rem;
-    background: #f8dada;
-    color: #fd2727;
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--brand-dark, #002945);
+}
+
+.card-subtitle {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.single-col-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: 100%;
+}
+
+.form-footer-inline,
+.security-actions {
+  width: 100%;
+}
+
+.two-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 0.6rem;
+}
+
+.btn-primary-full,
+.btn-outline-full {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.65rem 1rem;
+  border-radius: 12px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primary-full {
+  border: none;
+  background: var(--brand-primary, #005792);
+  color: #ffffff;
+}
+
+.btn-outline-full {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: var(--brand-dark, #002945);
+}
+
+.btn-primary-full:disabled,
+.btn-outline-full:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.attention-banner {
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .feedback {
-    width: 100%;
-    padding: 0.6rem 0.9rem;
-    border-radius: 4px;
-    font-size: 0.9rem;
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
 }
+
 .feedback.error {
-    background: #f8dada;
-    color: #fd2727;
+  background: #fef2f2;
+  color: #dc2626;
 }
+
 .feedback.success {
-    background: #daf8e0;
-    color: #1a9e3f;
+  background: #ecfdf5;
+  color: #059669;
 }
 
-.btn-cancel {
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    border: 1px solid #ccc;
-    background: #fff;
-    cursor: pointer;
-}
-.btn-cancel:hover:not(:disabled) {
-    background: #f5f5f5;
-}
-.btn-cancel:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+.sticky-save-bar {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 68;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0.65rem 0.85rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
 }
 
-@media (max-width: 768px) {
-  .main-section {
-    padding: 0.75rem 0.5rem 2rem;
-    max-width: 100%;
-  }
+.sticky-bar-enter-active,
+.sticky-bar-leave-active {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
 
-  .main-form {
-    max-width: 100%;
-    padding: 0.75rem;
-    border-radius: 12px;
-  }
-
-  .form-footer {
-    flex-wrap: wrap;
-    justify-content: stretch;
-  }
+.sticky-bar-enter-from,
+.sticky-bar-leave-to {
+  transform: translateY(100%);
+  opacity: 0;
 }
 </style>

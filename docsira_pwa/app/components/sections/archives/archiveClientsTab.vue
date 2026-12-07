@@ -298,16 +298,10 @@ onMounted(() => {
 }
 
 .clients-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
   width: 100%;
   padding-bottom: 1rem;
-}
-
-@media (max-width: 640px) {
-  .clients-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

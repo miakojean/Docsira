@@ -1,55 +1,66 @@
 <template>
-    <button class="main-button">
-        <span v-if="!isLoading">
-            {{ label }}
-        </span>
-        <span class="loading loading-spinner loading-md" v-else></span>
-    </button>
+  <button :type="type" class="main-button" :disabled="disabled || isLoading">
+    <span v-if="!isLoading">
+      {{ label }}
+    </span>
+    <span class="loading loading-spinner loading-md" v-else></span>
+  </button>
 </template>
 
 <script>
 export default {
-
-    props:{
-        isLoading:{
-            type:Boolean,
-            default: false
-        },
-        label: {
-            type: String,
-            default:'Commencer'
-        },
-        disabled: {
-            type: Boolean,
-            default: false
-        }
-    }
-
-}
+  props: {
+    type: {
+      type: String,
+      default: 'submit',
+    },
+    isLoading: {
+      type: Boolean,
+      default: false,
+    },
+    label: {
+      type: String,
+      default: 'Commencer',
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
+  },
+};
 </script>
 
 <style scoped>
-
-.main-button{
-  padding: 0.8rem;
+.main-button {
+  padding: 0.85rem 1rem;
+  min-height: 48px;
   width: 100%;
   max-width: 350px;
-  border-radius: 2px;
+  border-radius: 12px;
   border: none;
-  background: var(--primary-color);
+  background: var(--primary-color, #005792);
   color: #fff;
-  font-size: 0.8rem;
-  font-weight: 500;
+  font-size: 0.92rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease-in-out;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
-.main-button:hover{
-    background: var(--primary-color-dark);
-    color: #fff;
-    transition: 0.1s ease-in;
-    border: none;
-    transform: translateY(-2px);
+.main-button:hover:not(:disabled) {
+  background: var(--primary-color-dark, #004778);
+  color: #fff;
+  transform: translateY(-1px);
 }
 
+.main-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.main-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 </style>

@@ -1,44 +1,35 @@
 <template>
   <div class="affair-detail-section">
-    <!-- En-tête de l'affaire -->
-    <header class="affair-header">
-      <div class="header-left">
-        <button type="button" class="back-btn" title="Retour aux dossiers" @click="goBack">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-          </svg>
-        </button>
-
-        <div class="header-info">
-          <div class="header-title-row">
-            <h3 class="page-title">{{ dossier?.title || 'Dossier' }}</h3>
-          </div>
-          <div v-if="dossier" class="page-subtitle-row">
-            <span class="ref-text">{{ dossier.reference_affair }}</span>
-            <span v-if="dossier.created_by_name" class="creator-badge">Créé par {{ dossier.created_by_name }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="authStore.canEdit" class="header-actions">
-        <!-- Bouton Ajouter un document -->
+    <!-- Stepper SIRA interactif en haut des Pièces -->
+    <div v-if="!isEmptyCurrentView || siraCategoryFilter !== 'ALL'" class="sira-stepper-wrap">
+      <div class="sira-stepper-scroll" role="tablist" aria-label="Filtrer par étape SIRA">
         <button
           type="button"
-          class="add-btn"
-          data-tour="affair-add-doc"
-          :class="{ 'is-icon-only': isCommentsOpen }"
-          :disabled="docStore.isUploading"
-          title="Ajouter un document et choisir sa catégorie SIRA"
-          aria-label="Ajouter un document"
-          @click="openUploadDocModal()"
+          class="stepper-chip"
+          :class="{ active: siraCategoryFilter === 'ALL' }"
+          @click="siraCategoryFilter = 'ALL'"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="header-action-icon">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          <span v-if="!isCommentsOpen">{{ docStore.isUploading ? 'Ajout en cours...' : 'Ajouter un document' }}</span>
+          <span>Tout</span>
+          <span class="stepper-count">{{ currentDocuments.length }}</span>
+        </button>
+
+        <button
+          v-for="step in SIRA_STEPS"
+          :key="step.category"
+          type="button"
+          class="stepper-chip"
+          :class="{
+            active: siraCategoryFilter === step.category,
+            reached: dossierProgression >= step.threshold,
+          }"
+          @click="siraCategoryFilter = step.category"
+        >
+          <span v-if="dossierProgression >= step.threshold" class="step-check" aria-hidden="true">✓</span>
+          <span>{{ step.label }}</span>
+          <span class="stepper-count">{{ categoryCounts[step.category] || 0 }}</span>
         </button>
       </div>
-    </header>
+    </div>
 
     <!-- Message d'erreur éventuel -->
     <div v-if="docStore.errorMessage" class="error-banner">
@@ -47,59 +38,53 @@
     </div>
 
     <!-- Zone de contenu des fichiers -->
-    <div
-      class="files-workspace"
-      :class="{ 'is-drag-over': isDraggingOver && authStore.canEdit }"
-      @dragover.prevent="isDraggingOver = authStore.canEdit"
-      @dragleave.prevent="isDraggingOver = false"
-      @drop.prevent="onDropFiles"
-    >
-      <!-- État de chargement initial -->
+    <div class="files-workspace">
       <div v-if="docStore.isLoading" class="loading-state">
         <LogoLoader size="lg" />
         <p>Chargement des documents du dossier...</p>
       </div>
 
       <!-- ÉTAT VIDE -->
-      <div v-else-if="isEmptyCurrentView" class="empty-state-wrapper">
-        <div class="empty-state" :class="{ 'is-readonly': !authStore.canEdit }" @click="authStore.canEdit && openUploadDocModal()">
+      <div v-else-if="filteredDocuments.length === 0" class="empty-state-wrapper">
+        <div class="empty-state">
           <div class="empty-icon-circle">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.3" stroke="currentColor" class="size-12 empty-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.3" stroke="currentColor" class="empty-icon">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
             </svg>
           </div>
-          <h3 class="empty-title">Ce dossier est vide</h3>
+          <h3 class="empty-title">
+            {{ siraCategoryFilter === 'ALL' ? 'Ce dossier est vide' : 'Aucune pièce dans cette étape' }}
+          </h3>
           <p class="empty-text">
-            Aucun document n'a encore été ajouté à ce dossier client.
+            {{
+              siraCategoryFilter === 'ALL'
+                ? "Appuyez sur + pour scanner ou importer un document."
+                : "Sélectionnez « Tout » ou ajoutez une pièce pour cette phase SIRA."
+            }}
           </p>
 
-          <div v-if="authStore.canEdit" class="empty-buttons-row" @click.stop>
-            <button
-              type="button"
-              class="empty-cta-btn"
-              data-tour="affair-empty-add-doc"
-              :disabled="docStore.isUploading"
-              @click="openUploadDocModal()"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
-              </svg>
-              <span>Ajouter un document</span>
-            </button>
-          </div>
-          <span v-if="authStore.canEdit" class="empty-hint">Ou glissez-déposez vos documents PDF, Word ou images ici</span>
-          <span v-else class="empty-hint">Accès en lecture seule — vous pouvez laisser un commentaire dans le panneau à droite.</span>
+          <button
+            v-if="authStore.canEdit"
+            type="button"
+            class="empty-cta-btn"
+            data-tour="affair-empty-add-doc"
+            :disabled="docStore.isUploading || !isOnline"
+            @click="isAddSheetOpen = true"
+          >
+            <span>Ajouter / Scanner un document</span>
+          </button>
         </div>
       </div>
 
-      <!-- LISTE / GRILLE DES FICHIERS -->
+      <!-- LISTE 100% CARTES TACTILES -->
       <div v-else class="files-content-area">
-        <div class="file-list--grid" data-tour="affair-files-grid">
-          <myfileCards 
+        <div class="mobile-docs-list" data-tour="affair-files-grid">
+          <myfileCards
             v-for="doc in paginatedDocuments"
             :key="doc.id"
             :document="doc"
             :canEdit="authStore.canEdit"
+            :isOnline="isOnline"
             @open="openDocument"
             @preview="openDocument"
             @details="openDocDetails"
@@ -114,14 +99,80 @@
 
         <Pagination
           v-model="currentPage"
-          :totalItems="totalCurrentItems"
+          :totalItems="filteredDocuments.length"
           :pageSize="pageSize"
           :hideOnSinglePage="true"
         />
       </div>
     </div>
 
-    <!-- Input invisible pour sélectionner des fichiers sur le disque (fallback) -->
+    <!-- FAB + en zone du pouce -->
+    <button
+      v-if="authStore.canEdit"
+      type="button"
+      class="fab-add-doc"
+      data-tour="affair-add-doc"
+      aria-label="Ajouter ou scanner un document"
+      :disabled="docStore.isUploading || !isOnline"
+      @click="isAddSheetOpen = true"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor" class="fab-svg">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+    </button>
+
+    <!-- Bottom Sheet d'ajout direct (Caméra ou Fichier) -->
+    <BottomSheet
+      :isOpen="isAddSheetOpen"
+      title="Ajouter un document"
+      :subtitle="dossier?.title || ''"
+      @close="isAddSheetOpen = false"
+    >
+      <div class="add-choices-grid">
+        <button type="button" class="add-choice-btn is-camera" @click="triggerQuickCamera">
+          <div class="choice-icon-box">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" class="choice-svg">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
+            </svg>
+          </div>
+          <div class="choice-copy">
+            <strong>Prendre une photo (Caméra)</strong>
+            <span>Numériser une pièce papier</span>
+          </div>
+        </button>
+
+        <button type="button" class="add-choice-btn is-file" @click="triggerQuickFilePicker">
+          <div class="choice-icon-box">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" class="choice-svg">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+            </svg>
+          </div>
+          <div class="choice-copy">
+            <strong>Importer un fichier</strong>
+            <span>PDF, Word (.doc, .docx) ou Image</span>
+          </div>
+        </button>
+      </div>
+    </BottomSheet>
+
+    <!-- Inputs cachés caméra / fichiers -->
+    <input
+      ref="quickCameraRef"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="hidden-file-input"
+      @change="onQuickInputFiles"
+    />
+    <input
+      ref="quickFileRef"
+      type="file"
+      multiple
+      :accept="ALLOWED_DOCUMENT_ACCEPT"
+      class="hidden-file-input"
+      @change="onQuickInputFiles"
+    />
     <input
       :ref="(el) => { diskFileInputRef = (el as HTMLInputElement | null); }"
       type="file"
@@ -134,7 +185,7 @@
     <!-- MODALES -->
     <filePreviewModale
       :preview="preview"
-      :allowNewVersion="authStore.canEdit"
+      :allowNewVersion="authStore.canEdit && isOnline"
       :isUploadingVersion="docStore.isUploading"
       @close="closePreview"
       @download="downloadDocument"
@@ -177,7 +228,7 @@
       :isOpen="isDetailsOpen"
       :file="docForDetails || {}"
       :folder-name="dossier?.title || ''"
-      :canEdit="authStore.canEdit"
+      :canEdit="authStore.canEdit && isOnline"
       @close="isDetailsOpen = false"
       @preview="previewDetailsDocument"
       @share="openCollaboratorSettings"
@@ -188,11 +239,10 @@
       @changeCategory="changeDocumentCategory($event.doc, $event.category)"
     />
 
-    <!-- Historique et ajout de versions -->
     <documentVersionsModale
       :isOpen="isVersionsModalOpen"
       :document="versionsModalDoc"
-      :canEdit="authStore.canEdit"
+      :canEdit="authStore.canEdit && isOnline"
       :isUploading="docStore.isUploading"
       :errorMessage="docStore.errorMessage"
       @close="closeVersionsModal"
@@ -215,7 +265,6 @@
       @delete="confirmDelete"
     />
 
-    <!-- Modale d'ajout de document avec choix direct de la catégorie SIRA -->
     <uploadDocModale
       :isOpen="isUploadDocModalOpen"
       :dossier="dossier"
@@ -229,8 +278,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import myfileCards from '../../cards/myfileCards.vue';
+import BottomSheet from '../../mobile/BottomSheet.vue';
 import deleteModale from '../../modale/deleteModale.vue';
 import detailModale from '../../modale/detailModale.vue';
 import filePreviewModale from '../../modale/filePreviewModale.vue';
@@ -242,10 +293,16 @@ import documentVersionsModale from '../../modale/documentVersionsModale.vue';
 import LogoLoader from '../../tools/LogoLoader.vue';
 import Pagination from '../../tools/Pagination.vue';
 import { ALLOWED_DOCUMENT_ACCEPT } from '../../../helpers/documentFormats';
+import { consumeSharedFiles } from '../../../helpers/pwaShareTarget';
 import type { AffairDocumentsController } from '../../../composables/useAffairDocuments';
 import { useAuthStore } from '../../../stores/authStore';
+import { SIRA_STEPS } from '../../../stores/siraStore';
+import { useNetworkStatus } from '../../../services/network';
 
+const route = useRoute();
+const router = useRouter();
 const authStore = useAuthStore();
+const { isOnline } = useNetworkStatus();
 
 const props = defineProps<{
   affair: AffairDocumentsController;
@@ -260,7 +317,6 @@ const {
   docStore,
   currentDocuments,
   isEmptyCurrentView,
-  isDraggingOver,
   diskFileInputRef,
   isMoveDocModalOpen,
   docToMove,
@@ -268,9 +324,7 @@ const {
   isMovingDoc,
   openMoveDocModal,
   confirmMoveDoc,
-  goBack,
   onDiskFileInputChange,
-  onDropFiles,
   preview,
   openDocument,
   closePreview,
@@ -318,340 +372,197 @@ const {
   openUploadDocModal,
   closeUploadDocModal,
   handleUploadDocs,
-  isCommentsOpen,
 } = props.affair;
 
+const siraCategoryFilter = ref<string>('ALL');
 const currentPage = ref(1);
 const pageSize = 12;
 
-watch(() => dossier.value?.id, () => {
+const isAddSheetOpen = ref(false);
+const quickCameraRef = ref<HTMLInputElement | null>(null);
+const quickFileRef = ref<HTMLInputElement | null>(null);
+
+const dossierProgression = computed(() => {
+  if (dossier.value?.statut === 'CLOTURE' || dossier.value?.statut === 'TERMINE') return 100;
+  return dossier.value?.progression ?? 10;
+});
+
+const categoryCounts = computed(() => {
+  const counts: Record<string, number> = {};
+  for (const doc of currentDocuments.value) {
+    const key = doc.category || 'IDENTIFICATION';
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  return counts;
+});
+
+const filteredDocuments = computed(() => {
+  if (siraCategoryFilter.value === 'ALL') return currentDocuments.value;
+  return currentDocuments.value.filter(
+    (doc) => (doc.category || 'IDENTIFICATION') === siraCategoryFilter.value
+  );
+});
+
+watch([() => dossier.value?.id, siraCategoryFilter], () => {
   currentPage.value = 1;
 });
 
-const totalCurrentItems = computed(() => currentDocuments.value.length);
-
 const paginatedDocuments = computed(() => {
   const start = (currentPage.value - 1) * pageSize;
-  return currentDocuments.value.slice(start, start + pageSize);
+  return filteredDocuments.value.slice(start, start + pageSize);
+});
+
+function triggerQuickCamera() {
+  isAddSheetOpen.value = false;
+  quickCameraRef.value?.click();
+}
+
+function triggerQuickFilePicker() {
+  isAddSheetOpen.value = false;
+  quickFileRef.value?.click();
+}
+
+function onQuickInputFiles(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  input.value = '';
+  if (files.length > 0) {
+    openUploadDocModal(files);
+  }
+}
+
+async function handleQueryEntry() {
+  if (route.query.shared === '1' && authStore.canEdit) {
+    const shared = await consumeSharedFiles();
+    const nextQuery = { ...route.query };
+    delete nextQuery.shared;
+    void router.replace({ query: nextQuery });
+    if (shared.length > 0) {
+      openUploadDocModal(shared);
+      return;
+    }
+  }
+  if (route.query.scan === '1' && authStore.canEdit) {
+    const nextQuery = { ...route.query };
+    delete nextQuery.scan;
+    void router.replace({ query: nextQuery });
+    isAddSheetOpen.value = true;
+  }
+}
+
+watch(
+  () => [route.query.scan, route.query.shared],
+  () => {
+    void handleQueryEntry();
+  }
+);
+
+onMounted(() => {
+  void handleQueryEntry();
 });
 </script>
 
 <style scoped>
-.page-subtitle-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.2rem;
-  flex-wrap: wrap;
-}
-
-.sira-badge-chevron {
-  color: #93c5fd;
-}
 .affair-detail-section {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100%;
-  min-height: 0;
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  background: #f1f3f5;
-}
-
-/* === EN-TÊTE === */
-.affair-header {
-  padding: 1rem 1.5rem;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-shrink: 0;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.back-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #4b5563;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-}
-
-.back-btn:hover {
-  background: #f3f4f6;
-  color: #111827;
-  border-color: #d1d5db;
-}
-
-.header-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.header-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.page-title {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 500;
-  color: #111827;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.page-subtitle {
-  margin: 0.2rem 0 0;
-  font-size: 0.82rem;
-  color: #6b7280;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.ref-text {
-  font-weight: 600;
-  color: #4b5563;
-  font-size: 0.82rem;
-}
-
-.page-subtitle-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.2rem;
-}
-
-.creator-badge {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: #475569;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-}
-
-/* === ACTIONS D'EN-TÊTE === */
-.header-actions {
-  display: flex;
-  align-items: center;
+  padding: 0.75rem 0.85rem 1.5rem;
   gap: 0.75rem;
-  flex-shrink: 0;
+  background: var(--bg-app, #f4f6fa);
 }
 
-.new-folder-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.55rem 1rem;
-  background: #ffffff;
-  color: #374151;
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
+.sira-stepper-wrap {
+  width: 100%;
+  min-width: 0;
 }
 
-.new-folder-btn:hover {
-  background: #f9fafb;
-  color: #111827;
-  border-color: #9ca3af;
-}
-
-.add-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.55rem 1rem;
-  background: var(--primary-color, #2563eb);
-  color: #ffffff;
-  border: none;
-  border-radius: 10px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
-}
-
-.add-btn:hover:not(:disabled) {
-  background: var(--primary-color-dark, #1d4ed8);
-}
-
-.add-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.header-action-icon {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.new-folder-btn.is-icon-only,
-.add-btn.is-icon-only {
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  justify-content: center;
-}
-
-.new-folder-btn.is-icon-only .header-action-icon,
-.add-btn.is-icon-only .header-action-icon {
-  width: 22px;
-  height: 22px;
-}
-
-/* === BARRE DU FIL D'ARIANE / NAVIGATION SOUS-DOSSIERS === */
-.folder-nav-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.65rem 1.5rem;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
-  gap: 1rem;
-  flex-shrink: 0;
-}
-
-.breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-
-.breadcrumb-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  border: none;
-  background: transparent;
-  color: #6b7280;
-  font-size: 0.85rem;
-  font-weight: 500;
-  padding: 0.3rem 0.6rem;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.breadcrumb-item:hover {
-  background: #f3f4f6;
-  color: #111827;
-}
-
-.breadcrumb-item.active {
-  color: #2563eb;
-  font-weight: 600;
-  background: #eff6ff;
-}
-
-.breadcrumb-separator {
-  color: #cbd5e1;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.current-folder-actions {
+.sira-stepper-scroll {
   display: flex;
   align-items: center;
   gap: 0.45rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.1rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
-.folder-quick-btn {
+.sira-stepper-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.stepper-chip {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.79rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
-  color: #4b5563;
-  font-size: 0.8rem;
-  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
-.folder-quick-btn:hover {
-  background: #f3f4f6;
-  color: #111827;
-  border-color: #d1d5db;
+.stepper-chip.reached:not(.active) {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #065f46;
 }
 
-.folder-quick-btn.is-danger {
-  color: #dc2626;
-  border-color: #fecaca;
+.stepper-chip.active {
+  background: var(--brand-primary, #005792);
+  border-color: var(--brand-primary, #005792);
+  color: #ffffff;
 }
 
-.folder-quick-btn.is-danger:hover {
-  background: #fef2f2;
+.step-check {
+  font-weight: 800;
 }
 
-/* === BANNIÈRE D'ERREUR === */
+.stepper-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.stepper-chip.active .stepper-count {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 .error-banner {
-  margin: 0.75rem 1.5rem 0;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
   background: #fef2f2;
   border: 1px solid #fecaca;
   color: #dc2626;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 .error-close {
-  background: none;
   border: none;
+  background: transparent;
   color: #dc2626;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   cursor: pointer;
-  line-height: 1;
 }
 
-/* === ESPACE DES FICHIERS === */
 .files-workspace {
   flex: 1;
-  width: 100%;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  transition: background-color 0.2s ease;
-}
-
-.files-workspace.is-drag-over {
-  background: #e0e7ff;
 }
 
 .loading-state {
@@ -660,224 +571,187 @@ const paginatedDocuments = computed(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
+  gap: 0.85rem;
   color: #64748b;
-  font-size: 0.95rem;
+  padding: 2rem 0;
 }
 
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid #e2e8f0;
-  border-top-color: var(--primary-color, #2563eb);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* === ÉTAT VIDE ÉLÉGANT === */
 .empty-state-wrapper {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  padding: 1rem 0;
 }
 
 .empty-state {
   width: 100%;
-  max-width: 540px;
+  background: #ffffff;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 2rem 1.25rem;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 3.5rem 2rem;
-  background: #ffffff;
-  border: 2px dashed #cbd5e1;
-  border-radius: 20px;
-  text-align: center;
   gap: 0.75rem;
-  cursor: pointer;
-  transition: all 0.25s ease;
-}
-
-.empty-state:hover {
-  border-color: var(--primary-color, #2563eb);
-  background: #f8faff;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.08);
 }
 
 .empty-icon-circle {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
   background: #eff6ff;
-  color: var(--primary-color, #2563eb);
+  color: var(--brand-primary, #005792);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 0.5rem;
-  transition: transform 0.25s ease;
 }
 
-.empty-state:hover .empty-icon-circle {
-  transform: scale(1.08);
+.empty-icon {
+  width: 30px;
+  height: 30px;
 }
 
 .empty-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--brand-dark, #002945);
 }
 
 .empty-text {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: #64748b;
-  max-width: 380px;
-}
-
-.empty-buttons-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-  flex-wrap: wrap;
-  justify-content: center;
 }
 
 .empty-cta-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.4rem;
-  background: var(--primary-color, #2563eb);
-  color: #ffffff;
+  min-height: 46px;
+  padding: 0.65rem 1.25rem;
+  border-radius: 12px;
   border: none;
-  border-radius: 12px;
-  font-size: 0.92rem;
-  font-weight: 600;
+  background: var(--brand-primary, #005792);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-  transition: all 0.2s ease;
 }
 
-.empty-cta-btn:hover:not(:disabled) {
-  background: var(--primary-color-dark, #1d4ed8);
-  transform: translateY(-1px);
+.empty-cta-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.empty-secondary-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.4rem;
-  background: #ffffff;
-  color: #374151;
-  border: 1px solid #d1d5db;
-  border-radius: 12px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.empty-secondary-btn:hover {
-  background: #f9fafb;
-  border-color: #9ca3af;
-  color: #111827;
-  transform: translateY(-1px);
-}
-
-.empty-hint {
-  font-size: 0.78rem;
-  color: #94a3b8;
-  margin-top: 0.25rem;
-}
-
-/* === LISTE ET GRILLE DES FICHIERS === */
 .files-content-area {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding: 0.75rem;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
-.file-list--grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 0.9rem;
-  align-content: start;
+.mobile-docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.fab-add-doc {
+  position: fixed;
+  right: max(16px, calc((100vw - 720px) / 2 + 16px));
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  z-index: 65;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: var(--brand-primary, #005792);
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(0, 87, 146, 0.36);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.fab-add-doc:active {
+  transform: scale(0.94);
+}
+
+.fab-add-doc:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fab-svg {
+  width: 26px;
+  height: 26px;
+}
+
+.add-choices-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.add-choice-btn {
+  width: 100%;
+  min-height: 64px;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-choice-btn.is-camera {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.choice-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--brand-primary, #005792);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.add-choice-btn.is-file .choice-icon-box {
+  background: var(--brand-dark, #002945);
+}
+
+.choice-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.choice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.choice-copy strong {
+  font-size: 0.94rem;
+  color: var(--brand-dark, #002945);
+}
+
+.choice-copy span {
+  font-size: 0.78rem;
+  color: #64748b;
 }
 
 .hidden-file-input {
   display: none !important;
-}
-
-.size-4 {
-  width: 1rem;
-  height: 1rem;
-}
-
-.size-12 {
-  width: 3rem;
-  height: 3rem;
-}
-
-@media (max-width: 768px) {
-  .affair-header {
-    padding: 0.7rem 0.85rem;
-    gap: 0.6rem;
-  }
-
-  .page-title {
-    font-size: 1rem;
-  }
-
-  .page-subtitle-row {
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-
-  .add-btn {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.8rem;
-  }
-
-  .empty-state-wrapper {
-    padding: 1rem;
-  }
-
-  .empty-state {
-    padding: 1.75rem 1.1rem;
-  }
-
-  .file-list--grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .add-btn span {
-    display: none;
-  }
-
-  .add-btn {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 </style>

@@ -1,40 +1,21 @@
 <template>
-    <div class="main-layout">
-        <sidebar/>
-        <sideTools />
-        <main class="main-content">
-            <sectionCollaborators />
-        </main>
-    </div>
+  <div class="settings-page-wrap">
+    <sideTools />
+    <collaboratorSettings />
+  </div>
 </template>
 
 <script setup lang="ts">
-import sidebar from '../../components/navbar/sidebar.vue'
 import sideTools from '../../components/navbar/sideTools.vue';
-import sectionCollaborators from '../../components/sections/settings/sectionCollaborators.vue';
+import collaboratorSettings from '../../components/sections/settings/collaboratorSettings.vue';
+
+definePageMeta({ layout: 'mobile' });
 </script>
 
 <style scoped>
-.main-layout {
+.settings-page-wrap {
   display: flex;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  background: #f9fafb;
-}
-
-.main-content {
-    flex: 1;
-    width: 100%;
-    min-width: 0;
-    min-height: 0;
-    height: 100%;
-    display: flex;
-    justify-content: flex-start;
-    align-items: stretch;
-    flex-direction: column;
-    overflow: auto;
-    background: #fafbfc;
-    scrollbar-width: thin;
+  flex-direction: column;
+  flex: 1;
 }
 </style>

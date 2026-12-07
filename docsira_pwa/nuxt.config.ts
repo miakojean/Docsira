@@ -49,7 +49,7 @@ export default defineNuxtConfig({
       short_name: 'DocSira',
       description: 'Gestion documentaire et dossiers juridiques DocSira',
       theme_color: '#005792',
-      background_color: '#ffffff',
+      background_color: '#F4F6FA',
       display: 'standalone',
       orientation: 'portrait-primary',
       lang: 'fr',
@@ -73,13 +73,58 @@ export default defineNuxtConfig({
           purpose: 'maskable',
         },
       ],
+      shortcuts: [
+        {
+          name: 'Scanner un document',
+          short_name: 'Scanner',
+          url: '/dashboard/affairs?scan=1',
+          icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+        },
+        {
+          name: 'Nouveau dossier',
+          short_name: 'Nouveau dossier',
+          url: '/dashboard/affairs?new=1',
+          icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+        },
+        {
+          name: 'Mes dossiers',
+          short_name: 'Dossiers',
+          url: '/dashboard/affairs',
+          icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+        },
+      ],
+      share_target: {
+        action: '/share-target',
+        method: 'POST',
+        enctype: 'multipart/form-data',
+        params: {
+          title: 'title',
+          text: 'text',
+          url: 'url',
+          files: [
+            {
+              name: 'files',
+              accept: [
+                'application/pdf',
+                'image/*',
+                '.doc',
+                '.docx',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              ],
+            },
+          ],
+        },
+      },
     },
     generateSW: {
       navigateFallback: '/',
+      navigateFallbackDenylist: [/^\/api\//, /^\/share-target/],
       globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
       runtimeCaching: [
         {
           urlPattern: ({ url }) =>
+            url.pathname === '/share-target' ||
             url.pathname.startsWith('/api/') ||
             url.pathname.startsWith('/account/') ||
             url.pathname.startsWith('/Client/') ||

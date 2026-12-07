@@ -1,109 +1,76 @@
 <template>
-  <section class="main-section archives-section">
-    <div class="archives-detail">
-      <headerNav
-        :title="headerTitle"
-        :placeholder="searchPlaceholder"
-        :showToolsButton="false"
-        v-model="searchQuery"
-      >
-        <template #actions>
-          <!-- Tri par statut uniquement à l'intérieur d'un grand dossier daté -->
-          <div v-if="activeCategory === 'dossiers' && selectedArchiveFolder" class="controls-bar">
-            <div class="sort-control">
-              <div class="sort-select">
-                <BaseSelectInput
-                  v-model="dossierStatutFilter"
-                  :options="DOSSIER_STATUT_OPTIONS"
-                  inputId="archive-dossiers-statut"
-                />
-              </div>
-            </div>
+  <section class="main-section archives-mobile">
+    <FilterChips v-model="activeCategoryModel" :items="categoryChips">
+      <template #trailing>
+        <button
+          type="button"
+          class="sort-icon-btn"
+          aria-label="Trier les archives"
+          title="Trier les archives"
+          @click="isSortSheetOpen = true"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" class="sort-svg">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+          </svg>
+        </button>
+      </template>
+    </FilterChips>
 
-            <div class="sort-control">
-              <div class="sort-select">
-                <BaseSelectInput
-                  v-model="dossierSortBy"
-                  :options="DOSSIER_SORT_OPTIONS"
-                  inputId="archive-dossiers-sort"
-                />
-              </div>
-            </div>
-          </div>
+    <FilterChips
+      v-if="activeCategory === 'dossiers' && selectedArchiveFolder"
+      v-model="dossierStatutFilter"
+      :items="statutChips"
+    />
 
-          <!-- À la racine des archives dossiers : seulement tri par date des grands dossiers -->
-          <div v-else-if="activeCategory === 'dossiers' && dossierStore.archiveFolders.length > 0" class="controls-bar">
-            <div class="sort-control">
-              <div class="sort-select">
-                <BaseSelectInput
-                  v-model="folderSortBy"
-                  :options="folderSortOptions"
-                  inputId="archive-folders-sort"
-                />
-              </div>
-            </div>
-          </div>
+    <archiveDossiersTab
+      v-if="activeCategory === 'dossiers'"
+      ref="dossiersTabRef"
+      :searchQuery="headerState.searchQuery"
+      :statutFilter="dossierStatutFilter"
+      :sortBy="dossierSortBy"
+      :folderSortBy="folderSortBy"
+      @folder-change="handleFolderChange"
+    />
 
-          <div v-else-if="activeCategory === 'clients' && clientStore.archivedClients.length > 0" class="controls-bar">
-            <div class="sort-control">
-              <div class="sort-select">
-                <BaseSelectInput
-                  v-model="clientSortBy"
-                  :options="clientSortOptions"
-                  inputId="archive-clients-sort"
-                />
-              </div>
-            </div>
-          </div>
-        </template>
-      </headerNav>
+    <archiveClientsTab
+      v-else-if="activeCategory === 'clients'"
+      :searchQuery="headerState.searchQuery"
+      :sortBy="clientSortBy"
+    />
 
-      <div class="archives-topbar">
-        <div class="category-tabs">
-          <button
-            v-for="cat in categories"
-            :key="cat.key"
-            type="button"
-            class="category-tab"
-            :class="{ active: activeCategory === cat.key }"
-            @click="selectCategory(cat.key)"
-          >
-            {{ cat.label }} ({{ cat.count }})
-          </button>
-        </div>
+    <BottomSheet
+      :isOpen="isSortSheetOpen"
+      title="Trier les archives"
+      @close="isSortSheetOpen = false"
+    >
+      <div class="sort-options-list">
+        <button
+          v-for="opt in activeSortOptions"
+          :key="opt.value"
+          type="button"
+          class="sort-option-btn"
+          :class="{ active: currentSortValue === opt.value }"
+          @click="applySort(opt.value)"
+        >
+          <span>{{ opt.label }}</span>
+          <span v-if="currentSortValue === opt.value" class="check-mark">✓</span>
+        </button>
       </div>
-
-      <!-- Onglet Dossiers par défaut -->
-      <archiveDossiersTab
-        v-if="activeCategory === 'dossiers'"
-        :searchQuery="searchQuery"
-        :statutFilter="dossierStatutFilter"
-        :sortBy="dossierSortBy"
-        :folderSortBy="folderSortBy"
-        @folder-change="handleFolderChange"
-      />
-
-      <!-- Onglet Clients -->
-      <archiveClientsTab
-        v-else-if="activeCategory === 'clients'"
-        :searchQuery="searchQuery"
-        :sortBy="clientSortBy"
-      />
-    </div>
+    </BottomSheet>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import headerNav from '../../navbar/headerNav.vue';
-import BaseSelectInput from '../../BaseInput/BaseSelectInput.vue';
+import FilterChips, { type FilterChipItem } from '../../mobile/FilterChips.vue';
+import BottomSheet from '../../mobile/BottomSheet.vue';
 import archiveDossiersTab from './archiveDossiersTab.vue';
 import archiveClientsTab from './archiveClientsTab.vue';
-
 import { useClientDossierStore, type ArchiveFolder } from '../../../stores/dossierStore';
 import { useClientStore } from '../../../stores/clientStore';
-import { DOSSIER_STATUT_OPTIONS, DOSSIER_SORT_OPTIONS } from '../../../helpers/dossierSort';
+import { DOSSIER_SORT_OPTIONS } from '../../../helpers/dossierSort';
+import { useConfigureMobileHeader } from '../../../composables/useMobileHeader';
 
 type ArchiveCategory = 'dossiers' | 'clients';
 
@@ -112,18 +79,34 @@ const route = useRoute();
 const dossierStore = useClientDossierStore();
 const clientStore = useClientStore();
 
-// Par défaut : tomber directement sur les dossiers
 const activeCategory = ref<ArchiveCategory>('dossiers');
-const searchQuery = ref('');
 const dossierStatutFilter = ref('ALL');
 const dossierSortBy = ref('date_desc');
 const folderSortBy = ref('date_desc');
 const clientSortBy = ref('date_desc');
 const selectedArchiveFolder = ref<ArchiveFolder | null>(null);
+const isSortSheetOpen = ref(false);
+const dossiersTabRef = ref<{ closeFolder: () => void } | null>(null);
+
+const { headerState } = useConfigureMobileHeader(() => ({
+  title: selectedArchiveFolder.value ? selectedArchiveFolder.value.name : 'Archivage',
+  subtitle: selectedArchiveFolder.value
+    ? `${selectedArchiveFolder.value.dossiers_count} dossier${selectedArchiveFolder.value.dossiers_count > 1 ? 's' : ''}`
+    : '',
+  showBack: Boolean(selectedArchiveFolder.value),
+  onBack: selectedArchiveFolder.value ? () => dossiersTabRef.value?.closeFolder() : null,
+  searchable: true,
+  searchPlaceholder:
+    activeCategory.value === 'clients'
+      ? 'Rechercher un client archivé...'
+      : selectedArchiveFolder.value
+        ? 'Rechercher un dossier dans cette archive...'
+        : 'Rechercher une période ou un dossier archivé...',
+}));
 
 const folderSortOptions = [
-  { value: 'date_desc', label: "Plus récents d'abord" },
-  { value: 'date_asc', label: "Plus anciens d'abord" },
+  { value: 'date_desc', label: "Plus récentes d'abord" },
+  { value: 'date_asc', label: "Plus anciennes d'abord" },
 ];
 
 const clientSortOptions = [
@@ -135,22 +118,43 @@ const clientSortOptions = [
   { value: 'ville_asc', label: 'Ville (A → Z)' },
 ];
 
-const categories = computed(() => [
-  { key: 'dossiers' as const, label: 'Dossiers', count: dossierStore.archiveFolders.length },
-  { key: 'clients' as const, label: 'Clients', count: clientStore.archivedClients.length },
+const categoryChips = computed<FilterChipItem[]>(() => [
+  { value: 'dossiers', label: 'Dossiers', count: dossierStore.archiveFolders.length },
+  { value: 'clients', label: 'Clients', count: clientStore.archivedClients.length },
 ]);
 
-const headerTitle = computed(() => {
-  if (activeCategory.value === 'clients') return 'Archives — Clients';
-  if (selectedArchiveFolder.value) return `Archives — ${selectedArchiveFolder.value.name}`;
-  return 'Archives — Dossiers';
+const statutChips: FilterChipItem[] = [
+  { value: 'ALL', label: 'Tous' },
+  { value: 'NOUVEAU', label: 'Nouveau', dotColor: '#6d28d9' },
+  { value: 'EN_COURS', label: 'En cours', dotColor: '#005792' },
+  { value: 'EN_ATTENTE', label: 'En attente', dotColor: '#f59e0b' },
+  { value: 'BLOQUE', label: 'Bloqué', dotColor: '#ef4444' },
+  { value: 'TERMINE', label: 'Terminé', dotColor: '#10b981' },
+];
+
+const activeCategoryModel = computed({
+  get: () => activeCategory.value,
+  set: (val: string) => selectCategory(val === 'clients' ? 'clients' : 'dossiers'),
 });
 
-const searchPlaceholder = computed(() => {
-  if (activeCategory.value === 'clients') return 'Rechercher un client archivé...';
-  if (selectedArchiveFolder.value) return 'Rechercher un dossier dans cette archive...';
-  return 'Rechercher une date ou un dossier archivé...';
+const activeSortOptions = computed(() => {
+  if (activeCategory.value === 'clients') return clientSortOptions;
+  if (selectedArchiveFolder.value) return DOSSIER_SORT_OPTIONS;
+  return folderSortOptions;
 });
+
+const currentSortValue = computed(() => {
+  if (activeCategory.value === 'clients') return clientSortBy.value;
+  if (selectedArchiveFolder.value) return dossierSortBy.value;
+  return folderSortBy.value;
+});
+
+function applySort(val: string) {
+  if (activeCategory.value === 'clients') clientSortBy.value = val;
+  else if (selectedArchiveFolder.value) dossierSortBy.value = val;
+  else folderSortBy.value = val;
+  isSortSheetOpen.value = false;
+}
 
 function handleFolderChange(folder: ArchiveFolder | null) {
   selectedArchiveFolder.value = folder;
@@ -161,140 +165,86 @@ function handleFolderChange(folder: ArchiveFolder | null) {
 
 function selectCategory(cat: ArchiveCategory) {
   activeCategory.value = cat;
-  searchQuery.value = '';
+  headerState.searchQuery = '';
   selectedArchiveFolder.value = null;
   dossierStatutFilter.value = 'ALL';
-  router.replace({ query: { ...route.query, tab: cat } });
+  void router.replace({ query: { ...route.query, tab: cat } });
 }
 
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab === 'clients') {
-      activeCategory.value = 'clients';
-    } else {
-      activeCategory.value = 'dossiers';
-    }
+    activeCategory.value = tab === 'clients' ? 'clients' : 'dossiers';
   },
   { immediate: true }
 );
 
 onMounted(() => {
-  dossierStore.fetchArchiveFolders();
-  dossierStore.fetchArchivedDossiers();
-  clientStore.fetchArchivedClients();
+  void dossierStore.fetchArchiveFolders();
+  void dossierStore.fetchArchivedDossiers();
+  void clientStore.fetchArchivedClients();
 });
 </script>
 
 <style scoped>
-.archives-section {
+.archives-mobile {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  width: 100%;
-  overflow-y: auto;
-}
-
-.archives-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  height: 100%;
-  width: 100%;
-}
-
-.controls-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
   gap: 0.75rem;
+  flex: 1;
+  width: 100%;
+  padding: 0.85rem 0.85rem 1.5rem;
+  background: var(--bg-app, #f4f6fa);
 }
 
-.sort-control {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.sort-select {
-  min-width: fit-content;
-}
-
-.sort-select :deep(.select-input) {
-  padding: 0.5rem 2.2rem 0.5rem 0.8rem;
-  font-size: 0.85rem;
-}
-
-.archives-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding-bottom: 0.35rem;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.category-tabs {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: #f1f5f9;
-  padding: 0.25rem;
-  border-radius: 10px;
-}
-
-.category-tab {
-  padding: 0.45rem 1rem;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: #64748b;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.category-tab:hover {
-  color: #1e293b;
-}
-
-.category-tab.active {
+.sort-icon-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
   background: #ffffff;
-  color: var(--primary-color, #005792);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
-.size-4 {
-  width: 1rem;
-  height: 1rem;
+.sort-svg {
+  width: 19px;
+  height: 19px;
 }
 
-@media (max-width: 768px) {
-  .controls-bar {
-    width: 100%;
-  }
+.sort-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
 
-  .sort-control {
-    flex: 1 1 140px;
-    min-width: 0;
-  }
+.sort-option-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 0.95rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
 
-  .sort-select {
-    width: 100%;
-    min-width: 0;
-  }
+.sort-option-btn.active {
+  background: #eff6ff;
+  border-color: var(--brand-primary, #005792);
+  color: var(--brand-primary, #005792);
+}
 
-  .category-tabs {
-    width: 100%;
-    overflow-x: auto;
-  }
-
-  .category-tab {
-    flex: 1;
-    white-space: nowrap;
-  }
+.check-mark {
+  font-weight: 800;
 }
 </style>

@@ -1,17 +1,10 @@
 <template>
-  <Teleport to="body">
-    <div v-if="isOpen" class="modal-backdrop" @click.self="emit('close')">
-      <div class="modal-card" role="dialog" aria-modal="true" :aria-label="isEditing ? 'Modifier la deadline' : 'Fixer une deadline'">
-        <header class="modal-header">
-          <h4 class="modal-title">
-            {{ isEditing ? 'Modifier la deadline' : 'Fixer une deadline' }}
-          </h4>
-          <button type="button" class="close-btn" aria-label="Fermer" @click="emit('close')">
-            ✕
-          </button>
-        </header>
-
-        <form class="modal-form" @submit.prevent="submitForm">
+  <BottomSheet
+    :isOpen="isOpen"
+    :title="isEditing ? 'Modifier l\'échéance' : 'Fixer une échéance'"
+    @close="emit('close')"
+  >
+    <form class="modal-form" @submit.prevent="submitForm">
           <div class="field-group">
             <label class="field-label" for="deadline-title">Titre de l'échéance *</label>
             <input
@@ -85,22 +78,21 @@
             {{ localError || errorMessage }}
           </p>
 
-          <div class="modal-actions">
-            <button type="button" class="btn-cancel" @click="emit('close')">
-              Annuler
-            </button>
-            <button type="submit" class="btn-save" :disabled="isSaving">
-              {{ isSaving ? 'Enregistrement...' : isEditing ? 'Mettre à jour' : 'Enregistrer' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </Teleport>
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" @click="emit('close')">
+            Annuler
+          </button>
+          <button type="submit" class="btn-save" :disabled="isSaving">
+            {{ isSaving ? 'Enregistrement...' : isEditing ? 'Mettre à jour' : 'Enregistrer' }}
+          </button>
+        </div>
+      </form>
+  </BottomSheet>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
+import BottomSheet from '../../../mobile/BottomSheet.vue';
 import type { Dossier } from '../../../../stores/dossierStore';
 import type {
   DashboardDeadline,
@@ -280,12 +272,13 @@ function submitForm() {
 
 .field-input {
   width: 100%;
-  padding: 0.52rem 0.7rem;
-  border-radius: 9px;
+  min-height: 48px;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
   border: 1px solid #cbd5e1;
   background: #f8fafc;
   color: #0f172a;
-  font-size: 0.84rem;
+  font-size: 16px;
   outline: none;
 }
 
@@ -296,41 +289,43 @@ function submitForm() {
 
 .field-textarea {
   resize: vertical;
-  min-height: 70px;
+  min-height: 82px;
 }
 
 .form-error {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   color: #dc2626;
 }
 
 .modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.6rem;
-  margin-top: 0.25rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
 }
 
 .btn-cancel {
-  padding: 0.55rem 0.95rem;
-  border-radius: 10px;
+  min-height: 48px;
+  padding: 0.6rem 0.95rem;
+  border-radius: 12px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #334155;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-save {
-  padding: 0.55rem 1.1rem;
-  border-radius: 10px;
+  min-height: 48px;
+  padding: 0.6rem 1.1rem;
+  border-radius: 12px;
   border: none;
   background: var(--primary-color, #005792);
   color: #ffffff;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 700;
   cursor: pointer;
 }
 

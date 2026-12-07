@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { api } from '../services/api';
+import { useClientDossierStore } from './dossierStore';
+import { useNotificationStore } from './notificationStore';
 
 export interface AffairComment {
   id: string;
@@ -158,6 +160,13 @@ export const useCommentStore = defineStore('comments', () => {
         ...unreadByAffair.value,
         [affairId]: { unreadCount: 0, latestUnread: null },
       };
+      const dossier = useClientDossierStore().allDossiers.find((d) => String(d.id) === String(affairId));
+      useNotificationStore().recordSelfComment(
+        affairId,
+        dossier?.title || 'Dossier',
+        created,
+        dossier ? `${dossier.client?.nom_complet || 'Client'} · ${dossier.reference_affair}` : undefined
+      );
       return created;
     } catch (error) {
       console.error(error);

@@ -20,9 +20,21 @@ body,
   height: 100%;
   min-height: 100dvh;
   width: 100%;
+  background-color: var(--bg-app);
+  color: #0f172a;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :root {
+  --bg-app: #F4F6FA;
+  --bg-surface: #FFFFFF;
+  --brand-primary: #005792;
+  --brand-dark: #002945;
+  --status-done: #10B981;
+  --status-progress: #005792;
+  --status-waiting: #F59E0B;
+  --status-blocked: #EF4444;
+
   --primary-black-color: #222222;
   --primary-color: #005792;
   --primary-color-ligth: #325aaf;
@@ -73,7 +85,37 @@ body,
 }
 
 .main-section {
-  padding: 1rem;
+  padding: 0.9rem;
+  background-color: var(--bg-app);
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  font-size: 16px;
+}
+
+/* Uniformisation Bottom Sheet des modales existantes sur mobile */
+.modal-overlay {
+  align-items: flex-end !important;
+  padding: 0 !important;
+}
+
+.modal-overlay .modal-card {
+  width: 100% !important;
+  max-width: 680px !important;
+  margin: 0 auto !important;
+  border-radius: 22px 22px 0 0 !important;
+  max-height: 90dvh !important;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.form-ui {
+  width: 100%;
+  background: var(--bg-surface);
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
 }
 
 .main-section h4 {

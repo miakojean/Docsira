@@ -41,9 +41,9 @@ La barre actuelle dans `app/components/navbar/sidebar.vue` contient 6 onglets + 
 | :---: | :--- | :--- |
 | 1 | **Accueil** | Dashboard, urgences et échéances du jour |
 | 2 | **Dossiers** | Workspace (liste + recherche + filtres rapides) |
-| 3 (Centre) | **Bouton `+` (BLEU `#005792`)** | **Menu d'action rapide (Bottom Sheet)** : *Nouveau dossier*, *Nouveau client*, *Prendre une photo / Scanner un document* |
-| 4 | **Clients** | Répertoire clients avec appel / email en 1 tap |
-| 5 | **Menu (`Plus`)** | Ouvre un tiroir élégant contenant : **Archives**, **Corbeille**, **Paramètres**, **Collaborateurs**, **Support / Tutoriels** et **Déconnexion** |
+| 3 | **Clients** | Répertoire clients avec appel / email en 1 tap |
+| 4 | **Archivage** | Répertoire des archives |
+| 5 | **Menu (`Plus`)** | Ouvre un tiroir élégant contenant : **Corbeille**, **Paramètres**, **Collaborateurs**, **Support / Tutoriels** et **Déconnexion** |
 
 > **Gain immédiat** : plus aucun scroll horizontal dans la barre du bas, accès direct à l'action la plus fréquente au centre, et déconnexion sécurisée dans le menu `Plus` pour éviter les clics accidentels.
 

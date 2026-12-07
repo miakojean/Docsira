@@ -12,6 +12,7 @@ import {
 import { useCommentStore } from '../stores/commentStore';
 import { useSiraStore } from '../stores/siraStore';
 import { useAuthStore } from '../stores/authStore';
+import { useNotificationStore } from '../stores/notificationStore';
 import { useTutorialStore } from '../stores/tutorialStore';
 import { DOCUMENT_MIME_BY_EXT, filterAllowedDocuments } from '../helpers/documentFormats';
 import type { PreviewData } from '../components/modale/filePreviewModale.vue';
@@ -121,6 +122,17 @@ export function useAffairDocuments() {
     if (success) {
       tutorialStore.notifyAction('document_uploaded');
       await refreshDossier();
+      if (
+        dossier.value &&
+        (dossier.value.statut === 'TERMINE' ||
+          dossier.value.statut === 'CLOTURE' ||
+          (dossier.value.progression ?? 0) >= 100)
+      ) {
+        useNotificationStore().recordSelfAction(
+          `completed_dossier:${affairId.value}`,
+          dossier.value.last_activiation_date || new Date().toISOString()
+        );
+      }
       closeUploadDocModal();
     }
   }
@@ -496,6 +508,17 @@ export function useAffairDocuments() {
           };
       }
       await Promise.all([refreshDossier(), siraStore.fetchHistory(affairId.value)]);
+      if (
+        dossier.value &&
+        (dossier.value.statut === 'TERMINE' ||
+          dossier.value.statut === 'CLOTURE' ||
+          (dossier.value.progression ?? 0) >= 100)
+      ) {
+        useNotificationStore().recordSelfAction(
+          `completed_dossier:${affairId.value}`,
+          dossier.value.last_activiation_date || new Date().toISOString()
+        );
+      }
     }
   }
 
@@ -538,6 +561,17 @@ export function useAffairDocuments() {
         docForDetails.value = created;
       }
       await Promise.all([refreshDossier(), siraStore.fetchHistory(affairId.value)]);
+      if (
+        dossier.value &&
+        (dossier.value.statut === 'TERMINE' ||
+          dossier.value.statut === 'CLOTURE' ||
+          (dossier.value.progression ?? 0) >= 100)
+      ) {
+        useNotificationStore().recordSelfAction(
+          `completed_dossier:${affairId.value}`,
+          dossier.value.last_activiation_date || new Date().toISOString()
+        );
+      }
     }
   }
 
@@ -551,6 +585,17 @@ export function useAffairDocuments() {
       }
       versionsModalDoc.value = restored;
       await Promise.all([refreshDossier(), siraStore.fetchHistory(affairId.value)]);
+      if (
+        dossier.value &&
+        (dossier.value.statut === 'TERMINE' ||
+          dossier.value.statut === 'CLOTURE' ||
+          (dossier.value.progression ?? 0) >= 100)
+      ) {
+        useNotificationStore().recordSelfAction(
+          `completed_dossier:${affairId.value}`,
+          dossier.value.last_activiation_date || new Date().toISOString()
+        );
+      }
     }
   }
 
@@ -650,6 +695,16 @@ export function useAffairDocuments() {
 
   let commentPollTimer: number | null = null;
 
+  function consumeDocQueryParam() {
+    if (typeof route.query.doc !== 'string') return;
+    const docId = route.query.doc.trim();
+    if (!docId) return;
+    openDocumentById(docId);
+    const nextQuery = { ...route.query };
+    delete nextQuery.doc;
+    void router.replace({ query: nextQuery });
+  }
+
   onMounted(async () => {
     const tasks: Promise<unknown>[] = [
       refreshDossier(),
@@ -657,6 +712,7 @@ export function useAffairDocuments() {
       commentStore.fetchUnreadStatus(affairId.value),
     ];
     await Promise.all(tasks);
+    consumeDocQueryParam();
 
     commentPollTimer = window.setInterval(async () => {
       if (!affairId.value || (typeof document !== 'undefined' && document.hidden)) return;
@@ -678,6 +734,7 @@ export function useAffairDocuments() {
       commentStore.fetchUnreadStatus(affairId.value),
     ];
     await Promise.all(tasks);
+    consumeDocQueryParam();
   });
 
   onUnmounted(() => {

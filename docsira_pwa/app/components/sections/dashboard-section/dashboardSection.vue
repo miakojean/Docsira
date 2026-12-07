@@ -1,85 +1,76 @@
 <template>
   <section class="dashboard-shell">
-    <div class="dashboard-layout">
-      <!-- Colonne principale gauche -->
-      <div class="dashboard-main">
-        <!-- Barre de recherche supérieure -->
-        <div class="top-bar">
-          <div class="search-field-wrap">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke-width="1.8"
-              stroke="currentColor"
-              class="search-icon"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
-              />
-            </svg>
-            <input
-              v-model="searchQuery"
-              type="search"
-              placeholder="Rechercher un dossier, un client ou une référence..."
-              class="search-input"
-              @keyup.enter="handleSearchSubmit"
-            />
-          </div>
-        </div>
+    <div class="dashboard-stack">
+      <!-- 1. En-tête compact + 4 tuiles KPI strictement Workspace (zéro archivé) -->
+      <DashboardWelcomeBanner
+        :userName="displayUserName"
+        :totalDossiers="workspaceTotalDossiers"
+        :activeDossiers="workspaceActiveDossiers"
+        :completedDossiers="workspaceCompletedDossiers"
+        :workspaceDocumentsCount="workspaceDocuments.length"
+        :todayDeadlinesCount="todayDeadlinesCount"
+        @navigate="navigateTo"
+        @focus-deadlines="scrollToDeadlines"
+        @focus-documents="scrollToDocuments"
+      />
 
-        <!-- Bannière de bienvenue + liens Workspace & Archives (sans Mon espace sur PWA) -->
-        <DashboardWelcomeBanner
-          :userName="displayUserName"
-          :showMySpace="false"
-          :totalDossiers="dashboardStore.stats.total_dossiers"
-          :completedDossiers="dashboardStore.stats.completed_dossiers"
-          :completedPercentage="dashboardStore.stats.completed_percentage"
-          :archivedDossiers="dashboardStore.stats.archived_dossiers"
-          @navigate="navigateTo"
-        />
-
-        <!-- Graphiques : Répartition (Terminés / En cours / Archivés) + Évolution 6 mois -->
-        <DashboardAnalyticsCharts
-          :totalDossiers="dashboardStore.stats.total_dossiers"
-          :completedDossiers="dashboardStore.stats.completed_dossiers"
-          :completedPercentage="dashboardStore.stats.completed_percentage"
-          :archivedDossiers="dashboardStore.stats.archived_dossiers"
-          :activeDossiers="dashboardStore.stats.active_dossiers"
-          :monthlyActivity="dashboardStore.stats.monthly_activity"
-        />
-
-        <!-- Tableau Progression des dossiers -->
-        <DashboardProgressTable
-          :dossiers="dashboardStore.stats.recent_dossiers"
-          :searchQuery="searchQuery"
-          :isLoading="dashboardStore.isLoadingStats"
+      <!-- 2. Documents présents dans le Workspace (non archivés) -->
+      <div ref="documentsSectionRef">
+        <DashboardWorkspaceDocuments
+          :documents="workspaceDocuments"
+          :dossierMap="dossierLookupMap"
+          :searchQuery="headerState.searchQuery"
+          :isLoading="documentStore.isLoading || dossierStore.isLoading"
           :isOnline="isOnline"
+          @open-document="openWorkspaceDocument"
           @open-dossier="openDossierDetail"
-          @view-all="navigateTo('/dashboard/affairs')"
+          @view-workspace="navigateTo('/dashboard/affairs')"
         />
       </div>
 
-      <!-- Panneau droit : Profil, Calendrier mensuel déplié, Deadlines prévues & Nouveaux clients -->
-      <DashboardDeadlinesCalendar
-        class="dashboard-aside"
-        :deadlines="dashboardStore.deadlines"
-        :recentClients="dashboardStore.stats.recent_clients"
-        :userName="displayUserName"
-        :canEdit="authStore.canEdit"
-        :isLoading="dashboardStore.isLoadingDeadlines"
-        @add-deadline="openCreateDeadline"
-        @open-affair="openDossierDetail"
-        @navigate="navigateTo"
+      <!-- 3. Priorités & Échéances avant le calendrier repliable -->
+      <div ref="deadlinesSectionRef">
+        <DashboardDeadlinesCalendar
+          :deadlines="workspaceDeadlines"
+          :recentClients="dashboardStore.stats.recent_clients"
+          :canEdit="authStore.canEdit"
+          :isOnline="isOnline"
+          :isLoading="dashboardStore.isLoadingDeadlines"
+          :isSaving="dashboardStore.isSavingDeadline"
+          @add-deadline="openCreateDeadline"
+          @open-affair="openDossierDetail"
+          @navigate="navigateTo"
+          @toggle-deadline="handleToggleDeadline"
+          @delete-deadline="handleDeleteDeadline"
+        />
+      </div>
+
+      <!-- 4. Analytique swipeable 100 % Workspace (sans archivés) -->
+      <DashboardAnalyticsCharts
+        :totalDossiers="workspaceTotalDossiers"
+        :completedDossiers="workspaceCompletedDossiers"
+        :completedPercentage="workspaceCompletedPercentage"
+        :waitingDossiers="workspaceWaitingDossiers"
+        :activeDossiers="workspaceActiveDossiers"
+        :workspaceDocumentsCount="workspaceDocuments.length"
+        :monthlyActivity="workspaceMonthlyActivity"
+      />
+
+      <!-- 5. Dossiers actifs du Workspace -->
+      <DashboardProgressTable
+        :dossiers="workspaceProgressRows"
+        :searchQuery="headerState.searchQuery"
+        :isLoading="dossierStore.isLoading"
+        :isOnline="isOnline"
+        @open-dossier="openDossierDetail"
+        @view-all="navigateTo('/dashboard/affairs')"
       />
     </div>
 
     <DeadlineModal
       :isOpen="isDeadlineModalOpen"
       :initialDate="modalInitialDate"
-      :dossiers="dossierStore.allDossiers"
+      :dossiers="workspaceDossiers"
       :isSaving="dashboardStore.isSavingDeadline"
       :errorMessage="dashboardStore.error"
       @close="closeDeadlineModal"
@@ -92,24 +83,215 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../../../stores/authStore';
-import { useDashboardStore, type DeadlinePayload } from '../../../stores/dashboardStore';
+import { useDashboardStore, type DashboardDeadline, type DashboardMonthlyPoint, type DashboardRecentDossier, type DeadlinePayload } from '../../../stores/dashboardStore';
 import { useClientDossierStore } from '../../../stores/dossierStore';
+import {
+  buildDocumentVersionLineages,
+  useDocumentStore,
+  type DossierDocument,
+} from '../../../stores/documentStore';
 import { useNetworkStatus } from '../../../services/network';
+import { useConfigureMobileHeader } from '../../../composables/useMobileHeader';
 import DashboardWelcomeBanner from './widgets/DashboardWelcomeBanner.vue';
+import DashboardWorkspaceDocuments, {
+  type WorkspaceDossierMeta,
+} from './widgets/DashboardWorkspaceDocuments.vue';
 import DashboardAnalyticsCharts from './widgets/DashboardAnalyticsCharts.vue';
 import DashboardProgressTable from './widgets/DashboardProgressTable.vue';
 import DashboardDeadlinesCalendar from './widgets/DashboardDeadlinesCalendar.vue';
 import DeadlineModal from './widgets/DeadlineModal.vue';
 
+const MONTH_SHORT_FR = [
+  'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
+  'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc',
+];
+
 const router = useRouter();
 const authStore = useAuthStore();
 const dashboardStore = useDashboardStore();
 const dossierStore = useClientDossierStore();
+const documentStore = useDocumentStore();
 const { isOnline } = useNetworkStatus();
 
-const searchQuery = ref('');
+const { headerState } = useConfigureMobileHeader(() => ({
+  title: 'Accueil',
+  searchable: true,
+  searchPlaceholder: 'Rechercher un document, un dossier ou un client...',
+}));
+
 const isDeadlineModalOpen = ref(false);
 const modalInitialDate = ref(new Date().toISOString().slice(0, 10));
+const deadlinesSectionRef = ref<HTMLElement | null>(null);
+const documentsSectionRef = ref<HTMLElement | null>(null);
+
+const workspaceDossiers = computed(() =>
+  dossierStore.allDossiers.filter((d) => !d.is_archived && !d.is_deleted)
+);
+
+const workspaceAffairIdSet = computed(
+  () => new Set(workspaceDossiers.value.map((d) => String(d.id)))
+);
+
+const dossierLookupMap = computed<Record<string, WorkspaceDossierMeta>>(() => {
+  const map: Record<string, WorkspaceDossierMeta> = {};
+  for (const d of workspaceDossiers.value) {
+    map[String(d.id)] = {
+      title: d.title,
+      reference: d.reference_affair,
+      clientName: d.client?.nom_complet || 'Client',
+    };
+  }
+  return map;
+});
+
+const workspaceDocuments = computed<DossierDocument[]>(() => {
+  const ids = workspaceAffairIdSet.value;
+  if (ids.size === 0) return [];
+
+  const groupedByAffair = new Map<string, DossierDocument[]>();
+  for (const doc of documentStore.allDocuments) {
+    if (doc.is_deleted) continue;
+    const affairKey = String(doc.affair);
+    if (!ids.has(affairKey)) continue;
+    const list = groupedByAffair.get(affairKey) ?? [];
+    list.push(doc);
+    groupedByAffair.set(affairKey, list);
+  }
+
+  const latestDocs: DossierDocument[] = [];
+  for (const docs of groupedByAffair.values()) {
+    const lineages = buildDocumentVersionLineages(docs);
+    for (const lineage of lineages) {
+      latestDocs.push(lineage.latest);
+    }
+  }
+
+  latestDocs.sort(
+    (a, b) => new Date(b.uploaded_at).getTime() - new Date(a.uploaded_at).getTime()
+  );
+  return latestDocs;
+});
+
+const workspaceTotalDossiers = computed(() => workspaceDossiers.value.length);
+
+const workspaceCompletedDossiers = computed(
+  () =>
+    workspaceDossiers.value.filter(
+      (d) =>
+        d.statut === 'TERMINE' ||
+        d.statut === 'CLOTURE' ||
+        (d.progression ?? 0) >= 100
+    ).length
+);
+
+const workspaceWaitingDossiers = computed(
+  () =>
+    workspaceDossiers.value.filter(
+      (d) =>
+        (d.statut === 'EN_ATTENTE' || d.statut === 'BLOQUE') &&
+        (d.progression ?? 0) < 100
+    ).length
+);
+
+const workspaceActiveDossiers = computed(
+  () =>
+    workspaceDossiers.value.filter(
+      (d) =>
+        d.statut !== 'TERMINE' &&
+        d.statut !== 'CLOTURE' &&
+        d.statut !== 'ANNULE' &&
+        d.statut !== 'EN_ATTENTE' &&
+        d.statut !== 'BLOQUE' &&
+        (d.progression ?? 0) < 100
+    ).length
+);
+
+const workspaceCompletedPercentage = computed(() => {
+  const total = workspaceTotalDossiers.value;
+  if (total === 0) return 0;
+  return Math.round((workspaceCompletedDossiers.value / total) * 100);
+});
+
+const workspaceMonthlyActivity = computed<DashboardMonthlyPoint[]>(() => {
+  const now = new Date();
+  const buckets: DashboardMonthlyPoint[] = [];
+  const byKey = new Map<string, DashboardMonthlyPoint>();
+
+  for (let i = 5; i >= 0; i -= 1) {
+    const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    const point: DashboardMonthlyPoint = {
+      key,
+      label: MONTH_SHORT_FR[dt.getMonth()] ?? '',
+      created: 0,
+      completed: 0,
+      archived: 0,
+    };
+    buckets.push(point);
+    byKey.set(key, point);
+  }
+
+  for (const dossier of workspaceDossiers.value) {
+    const parsed = dossier.creation_date ? new Date(dossier.creation_date) : null;
+    if (!parsed || Number.isNaN(parsed.getTime())) continue;
+    const key = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+    const bucket = byKey.get(key);
+    if (!bucket) continue;
+    bucket.created += 1;
+    if (
+      dossier.statut === 'TERMINE' ||
+      dossier.statut === 'CLOTURE' ||
+      (dossier.progression ?? 0) >= 100
+    ) {
+      bucket.completed += 1;
+    }
+  }
+
+  return buckets;
+});
+
+const workspaceProgressRows = computed<DashboardRecentDossier[]>(() => {
+  return [...workspaceDossiers.value]
+    .sort(
+      (a, b) =>
+        new Date(b.creation_date).getTime() - new Date(a.creation_date).getTime()
+    )
+    .map((d) => ({
+      id: d.id,
+      reference_affair: d.reference_affair,
+      title: d.title,
+      statut: d.statut,
+      priority: '',
+      progression: d.progression ?? 10,
+      client_name: d.client?.nom_complet || 'Client',
+      documents_count: d.documents_count ?? 0,
+      last_activiation_date: d.creation_date,
+      creation_date: d.creation_date,
+    }));
+});
+
+const workspaceDeadlines = computed(() => {
+  if (dossierStore.allDossiers.length === 0) return dashboardStore.deadlines;
+  const ids = workspaceAffairIdSet.value;
+  return dashboardStore.deadlines.filter(
+    (dl) => !dl.affair_id || ids.has(String(dl.affair_id))
+  );
+});
+
+const todayIso = computed(() => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+});
+
+const todayDeadlinesCount = computed(
+  () =>
+    workspaceDeadlines.value.filter(
+      (dl) => !dl.is_completed && dl.due_date === todayIso.value
+    ).length
+);
 
 const displayUserName = computed(() => {
   const first = authStore.user?.first_name?.trim() || '';
@@ -126,13 +308,16 @@ function openDossierDetail(id: string) {
   void router.push(`/dashboard/affairs/${id}`);
 }
 
-function handleSearchSubmit() {
-  if (
-    searchQuery.value.trim() &&
-    dashboardStore.stats.recent_dossiers.length === 0
-  ) {
-    void router.push('/dashboard/affairs');
-  }
+function openWorkspaceDocument(doc: DossierDocument) {
+  void router.push(`/dashboard/affairs/${doc.affair}?doc=${encodeURIComponent(doc.id)}`);
+}
+
+function scrollToDeadlines() {
+  deadlinesSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function scrollToDocuments() {
+  documentsSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function openCreateDeadline(dateIso: string) {
@@ -152,16 +337,23 @@ async function saveDeadline(payload: DeadlinePayload) {
   }
 }
 
+async function handleToggleDeadline(deadline: DashboardDeadline) {
+  await dashboardStore.toggleDeadlineComplete(deadline);
+}
+
+async function handleDeleteDeadline(deadline: DashboardDeadline) {
+  await dashboardStore.deleteDeadline(deadline.id);
+}
+
 onMounted(async () => {
   const tasks: Promise<unknown>[] = [
+    dossierStore.fetchAllDossiers(),
+    documentStore.fetchAllDocuments(),
     dashboardStore.fetchDashboardStats(),
     dashboardStore.fetchDeadlines(),
   ];
   if (!authStore.user?.username) {
     tasks.push(authStore.fetchUserProfile());
-  }
-  if (dossierStore.allDossiers.length === 0) {
-    tasks.push(dossierStore.fetchAllDossiers());
   }
   await Promise.all(tasks);
 });
@@ -170,107 +362,14 @@ onMounted(async () => {
 <style scoped>
 .dashboard-shell {
   flex: 1;
-  min-height: 0;
   width: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: #f6f7fb;
-  padding: 1.25rem 1.4rem 2rem;
-  scrollbar-width: thin;
+  background: var(--bg-app, #f4f6fa);
+  padding: 0.9rem 0.85rem 1.25rem;
 }
 
-.dashboard-layout {
-  max-width: 1380px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 332px;
-  gap: 1.25rem;
-  align-items: start;
-}
-
-.dashboard-main {
-  min-width: 0;
+.dashboard-stack {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
-}
-
-.top-bar {
-  display: flex;
-  align-items: center;
-}
-
-.search-field-wrap {
-  flex: 1;
-  max-width: 480px;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.52rem 0.9rem;
-  border-radius: 10px;
-  border: 1px solid #e6ebf2;
-  background: #ffffff;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.03);
-}
-
-.search-field-wrap:focus-within {
-  border-color: var(--primary-color, #005792);
-}
-
-.search-icon {
-  width: 16px;
-  height: 16px;
-  color: #94a3b8;
-  flex-shrink: 0;
-}
-
-.search-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  outline: none;
-  font-size: 0.82rem;
-  color: #0f172a;
-}
-
-.search-input::placeholder {
-  color: #94a3b8;
-}
-
-.dashboard-aside {
-  position: sticky;
-  top: 0;
-}
-
-@media (max-width: 1180px) {
-  .dashboard-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .dashboard-aside {
-    position: static;
-  }
-}
-
-@media (max-width: 1023px) {
-  .dashboard-shell {
-    padding: 0.95rem 0.9rem 1.75rem;
-  }
-}
-
-@media (max-width: 768px) {
-  .dashboard-shell {
-    padding: 0.85rem 0.75rem 1.75rem;
-  }
-
-  .search-field-wrap {
-    max-width: 100%;
-    width: 100%;
-  }
-
-  .search-input {
-    font-size: 16px;
-  }
+  gap: 1rem;
 }
 </style>

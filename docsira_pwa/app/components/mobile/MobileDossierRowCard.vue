@@ -1,11 +1,13 @@
 <template>
   <article
     class="mobile-dossier-card"
-    :style="{ '--status-accent': statusMeta.color }"
     @click="emit('open', dossier)"
   >
     <div class="card-top">
-      <h4 class="dossier-title">{{ dossier.title }}</h4>
+      <div class="title-dot-row">
+        <i class="status-dot" :style="{ backgroundColor: statusMeta.color }" aria-hidden="true"></i>
+        <h4 class="dossier-title">{{ dossier.title }}</h4>
+      </div>
       <button
         type="button"
         class="menu-btn"
@@ -60,14 +62,14 @@
           <span>Voir les détails</span>
         </button>
 
-        <button v-if="canEdit && !dossier.is_archived" type="button" class="sheet-action-btn" @click="triggerAction('share')">
+        <button v-if="canEdit && !dossier.is_archived" type="button" class="sheet-action-btn" :disabled="!isOnline" @click="triggerAction('share')">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="action-icon">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
           </svg>
           <span>Partager par lien</span>
         </button>
 
-        <button v-if="canEdit" type="button" class="sheet-action-btn" @click="triggerAction('edit')">
+        <button v-if="canEdit" type="button" class="sheet-action-btn" :disabled="!isOnline" @click="triggerAction('edit')">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="action-icon">
             <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
           </svg>
@@ -78,6 +80,7 @@
           v-if="canEdit"
           type="button"
           class="sheet-action-btn"
+          :disabled="!isOnline"
           @click="triggerAction(dossier.is_archived ? 'unarchive' : 'archive')"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="action-icon">
@@ -90,6 +93,7 @@
           v-if="canEdit"
           type="button"
           class="sheet-action-btn is-danger"
+          :disabled="!isOnline"
           @click="triggerAction('delete')"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="action-icon">
@@ -111,9 +115,11 @@ const props = withDefaults(
   defineProps<{
     dossier: Dossier;
     canEdit?: boolean;
+    isOnline?: boolean;
   }>(),
   {
     canEdit: true,
+    isOnline: true,
   }
 );
 
@@ -163,7 +169,6 @@ function triggerAction(action: ActionType) {
   width: 100%;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-left: 4px solid var(--status-accent, #005792);
   border-radius: 16px;
   padding: 0.85rem 0.9rem;
   display: flex;
@@ -175,34 +180,53 @@ function triggerAction(action: ActionType) {
 }
 
 .mobile-dossier-card:active {
-  transform: scale(0.99);
+  transform: scale(0.98);
 }
 
 .card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.title-dot-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 0.35rem;
+  flex-shrink: 0;
 }
 
 .dossier-title {
   margin: 0;
   flex: 1;
   min-width: 0;
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: #002945;
   text-align: left;
-  white-space: nowrap;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .menu-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  margin: -6px -6px 0 0;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   border: none;
   background: #f8fafc;
   color: #475569;
@@ -294,6 +318,7 @@ function triggerAction(action: ActionType) {
 
 .sheet-action-btn {
   width: 100%;
+  min-height: 48px;
   padding: 0.78rem 0.85rem;
   border-radius: 12px;
   border: none;
@@ -306,6 +331,11 @@ function triggerAction(action: ActionType) {
   gap: 0.75rem;
   text-align: left;
   cursor: pointer;
+}
+
+.sheet-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .sheet-action-btn:active {

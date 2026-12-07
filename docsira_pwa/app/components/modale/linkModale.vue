@@ -64,6 +64,14 @@
                 >
                   {{ copiedId === primaryLink.id ? 'Copié !' : 'Copier' }}
                 </button>
+                <button
+                  v-if="canNativeShare"
+                  type="button"
+                  class="btn-native-share"
+                  @click="shareLinkItem(primaryLink)"
+                >
+                  Partager...
+                </button>
               </div>
               <span class="link-meta">
                 {{ formatExpiry(primaryLink) }} • {{ primaryLink.download_count }} accès
@@ -88,6 +96,14 @@
                       @click="copyLink(item)"
                     >
                       {{ copiedId === item.id ? 'Copié' : 'Copier' }}
+                    </button>
+                    <button
+                      v-if="canNativeShare"
+                      type="button"
+                      class="mini-btn"
+                      @click="shareLinkItem(item)"
+                    >
+                      Partager
                     </button>
                     <button
                       type="button"
@@ -115,6 +131,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import type { DossierDocument } from '../../stores/documentStore';
+import { useMobileDevice } from '../../composables/useMobileDevice';
 
 export interface ShareLinkItem {
   id: string;
@@ -158,6 +175,17 @@ const emit = defineEmits<{
 
 const selectedDuration = ref<number | null>(7);
 const copiedId = ref<string | null>(null);
+const { canNativeShare, shareNative } = useMobileDevice();
+
+async function shareLinkItem(item: ShareLinkItem) {
+  await shareNative({
+    title: resolvedTitle.value ? `Docsira — ${resolvedTitle.value}` : 'Lien de partage Docsira',
+    text: resolvedTitle.value
+      ? `Voici le lien de partage Docsira pour « ${resolvedTitle.value} » :`
+      : 'Voici le lien de partage Docsira :',
+    url: item.share_url,
+  });
+}
 
 const resolvedTitle = computed(
   () => props.targetTitle || props.document?.title || props.document?.file_name || ''
@@ -512,5 +540,18 @@ onUnmounted(() => {
 .modal-fade-enter-from,
 .modal-fade-leave-to {
   opacity: 0;
+}
+
+.btn-native-share {
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
 }
 </style>

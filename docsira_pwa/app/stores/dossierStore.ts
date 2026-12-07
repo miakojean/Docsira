@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { api } from "../services/api";
 import type { ClientListItem } from "./clientStore";
+import { useNotificationStore } from "./notificationStore";
 
 /** Dossier (Affair) renvoyé par GET /affairs/ (AffairSerializer). */
 export interface Dossier {
@@ -11,6 +12,8 @@ export interface Dossier {
   type_affair: string;
   statut: string;
   creation_date: string;
+  last_activiation_date?: string;
+  termination_date?: string | null;
   client: ClientListItem | null;
   progression?: number;
   documents_count?: number;
@@ -92,19 +95,51 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
   const errorMessage = ref("");
   const fieldErrors = ref<Record<string, string>>({});
 
+  const RECENT_DOSSIERS_CACHE_KEY = "docsira_pwa:recent_dossiers_cache";
+
+  function saveDossiersCache(items: Dossier[]) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(RECENT_DOSSIERS_CACHE_KEY, JSON.stringify(items.slice(0, 100)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function loadDossiersCache(): Dossier[] {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(RECENT_DOSSIERS_CACHE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as Dossier[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async function fetchAllDossiers() {
     isLoading.value = true;
     errorMessage.value = "";
     try {
       const items = await fetchAllPages("/affairs/");
       if (!items) {
+        const cached = loadDossiersCache();
+        if (cached.length > 0 && allDossiers.value.length === 0) {
+          allDossiers.value = cached;
+        }
         errorMessage.value = "Impossible de charger les dossiers";
         return false;
       }
       allDossiers.value = items;
+      saveDossiersCache(items);
       return true;
     } catch (error) {
       console.error(error);
+      const cached = loadDossiersCache();
+      if (cached.length > 0 && allDossiers.value.length === 0) {
+        allDossiers.value = cached;
+      }
       errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
       return false;
     } finally {
@@ -318,6 +353,9 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
         [payload.client_id]: [data, ...current],
       };
       allDossiers.value = [data, ...allDossiers.value];
+      if (data?.id) {
+        useNotificationStore().recordSelfAction(`new_dossier:${data.id}`, new Date().toISOString());
+      }
       return true;
     } catch (error) {
       console.error(error);
@@ -367,6 +405,15 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
         if (dossiersByClient.value[cId]) {
           dossiersByClient.value[cId] = [data, ...dossiersByClient.value[cId]];
         }
+      }
+      if (
+        data?.id &&
+        (data.statut === "TERMINE" || data.statut === "CLOTURE" || (data.progression ?? 0) >= 100)
+      ) {
+        useNotificationStore().recordSelfAction(
+          `completed_dossier:${data.id}`,
+          data.last_activiation_date || new Date().toISOString(),
+        );
       }
       return true;
     } catch (error) {

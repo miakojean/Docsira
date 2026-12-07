@@ -1,58 +1,56 @@
 <template>
-  <div class="collaborator-card">
-    <!-- More options (3 dots) -->
-    <div class="dropdown" v-if="canDelete && !isOwnerCard && !isSelf && typeLabel !== 'Entreprise'">
-      <button class="more-btn" @click="toggleMenu" aria-label="Actions collaborateur">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="more-icon">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
-        </svg>
-      </button>
-      <div class="dropdown-menu" v-if="isMenuOpen">
-        <button class="dropdown-item delete-item" @click.stop="handleDeleteClick">Supprimer</button>
-      </div>
-    </div>
-
-    <!-- Avatar -->
-    <div class="avatar-container">
-      <img 
-        :src="avatarUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name) + '&background=random'" 
-        :alt="name" 
+  <div class="collab-card">
+    <div class="avatar-box" aria-hidden="true">
+      <img
+        :src="avatarUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name) + '&background=005792&color=fff'"
+        :alt="name"
         class="avatar-img"
       />
     </div>
 
-    <!-- Info -->
-    <div class="info-container">
-      <h3 class="name">{{ name }}</h3>
-      <p class="role">{{ email }}</p>
+    <div class="collab-main">
+      <div class="collab-info">
+        <h3 class="collab-name">{{ name }}</h3>
+        <p class="collab-email">{{ email }}</p>
+      </div>
+
+      <div class="role-row">
+        <template v-if="canManageRoles && !isOwnerCard && !isSelf && memberId">
+          <label :for="`collab-role-${memberId}`" class="sr-only">Rôle</label>
+          <select
+            :id="`collab-role-${memberId}`"
+            class="role-select"
+            :value="role"
+            :disabled="isUpdatingRole"
+            @change="onRoleSelect"
+          >
+            <option value="editor">Collaborateur</option>
+            <option value="viewer">Lecteur</option>
+            <option value="admin">Administrateur</option>
+          </select>
+        </template>
+        <span v-else class="role-badge" :class="{ 'is-owner': isOwnerCard || role === 'owner' }">
+          {{ displayRoleLabel }}
+        </span>
+      </div>
     </div>
 
-    <!-- Divider -->
-    <div class="divider"></div>
-    <div class="statut-container">
-      <template v-if="canManageRoles && !isOwnerCard && !isSelf && memberId">
-        <label :for="`collab-role-${memberId}`" class="sr-only">Rôle</label>
-        <select
-          :id="`collab-role-${memberId}`"
-          class="role-select"
-          :value="role"
-          :disabled="isUpdatingRole"
-          @change="onRoleSelect"
-        >
-          <option value="editor">Collaborateur</option>
-          <option value="viewer">Lecteur</option>
-          <option value="admin">Administrateur</option>
-        </select>
-      </template>
-      <span v-else class="role-text" :class="{ 'is-owner': isOwnerCard || role === 'owner' }">
-        {{ displayRoleLabel }}
-      </span>
-    </div>
+    <button
+      v-if="canDelete && !isOwnerCard && !isSelf && typeLabel !== 'Entreprise'"
+      type="button"
+      class="remove-btn"
+      aria-label="Retirer ce collaborateur"
+      @click="emit('delete', email)"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" class="remove-svg">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+      </svg>
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import type { CollaboratorRole, UserRole } from '../../stores/authStore';
 
 const props = withDefaults(
@@ -87,17 +85,6 @@ const emit = defineEmits<{
   (e: 'changeRole', payload: { id: string; role: CollaboratorRole }): void;
 }>();
 
-const isMenuOpen = ref(false);
-
-function toggleMenu() {
-  isMenuOpen.value = !isMenuOpen.value;
-}
-
-function handleDeleteClick() {
-  emit('delete', props.email);
-  isMenuOpen.value = false;
-}
-
 function onRoleSelect(event: Event) {
   const select = event.target as HTMLSelectElement;
   const nextRole = select.value as CollaboratorRole;
@@ -108,184 +95,120 @@ function onRoleSelect(event: Event) {
 
 const displayRoleLabel = computed(() => {
   if (props.isOwnerCard || props.role === 'owner' || props.typeLabel === 'Entreprise') {
-    return 'Propriétaire · Administrateur';
+    return 'Propriétaire · Admin';
   }
   if (props.role === 'admin') return 'Administrateur';
-  if (props.role === 'viewer') return 'Lecteur (lecture seule)';
+  if (props.role === 'viewer') return 'Lecteur';
   return 'Collaborateur';
 });
 </script>
 
 <style scoped>
-/* Reset box-sizing pour le composant */
-.collaborator-card *,
-.collaborator-card *::before,
-.collaborator-card *::after {
-  box-sizing: border-box;
-  font-family: inherit; /* Utilise la police globale de votre projet Vue */
-}
-
-.collaborator-card {
-  background-color: #ffffff;
+.collab-card {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  width: 100%;
-  max-width: 280px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  border: 1px solid #f9fafb;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.collaborator-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
-}
-
-/* Bouton d'options (Menu déroulant) */
-.dropdown {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-}
-
-.more-btn {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: #9ca3af;
-  padding: 4px;
+  padding: 0.9rem 1rem;
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  gap: 0.8rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
-.more-btn:hover {
-  color: #4b5563;
-  background-color: #f3f4f6;
-}
-
-.more-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.dropdown-menu {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  background-color: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  padding: 4px 0;
-  z-index: 10;
-  min-width: 120px;
-}
-
-.dropdown-item {
-  width: 100%;
-  text-align: left;
-  padding: 8px 16px;
-  background: none;
-  border: none;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.dropdown-item:hover {
-  background-color: #f3f4f6;
-}
-
-.delete-item {
-  color: #ef4444;
-}
-
-.delete-item:hover {
-  background-color: #fef2f2;
-}
-
-/* Avatar */
-.avatar-container {
-  margin-top: 8px;
-  margin-bottom: 16px;
+.avatar-box {
+  flex-shrink: 0;
 }
 
 .avatar-img {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
   object-fit: cover;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-/* Informations (Nom, Rôle) */
-.info-container {
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.name {
-  font-size: 15px;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-}
-
-.role {
-  font-size: 13px;
-  color: #6b7280;
-  margin: 4px 0 0 0;
-  font-weight: 500;
-}
-
-/* Container du rôle (sobre, sans badge ni pill) */
-.statut-container {
-  width: 100%;
+.collab-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  justify-content: center;
-  text-align: center;
-  padding-top: 4px;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.collab-info {
+  min-width: 0;
+}
+
+.collab-name {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--brand-dark, #002945);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.collab-email {
+  margin: 0.1rem 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.role-row {
+  display: flex;
+  align-items: center;
 }
 
 .role-select {
   width: 100%;
-  max-width: 185px;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 16px;
   font-weight: 600;
-  color: #334155;
-  background-color: #f8fafc;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.role-badge.is-owner {
+  background: #eff6ff;
+  color: var(--brand-primary, #005792);
+}
+
+.remove-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #ef4444;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   cursor: pointer;
-  outline: none;
 }
 
-.role-select:focus {
-  border-color: var(--primary-color, #005792);
-  background-color: #ffffff;
-}
-
-.role-select:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.role-text {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #64748b;
-}
-
-.role-text.is-owner {
-  color: var(--primary-color, #005792);
+.remove-svg {
+  width: 19px;
+  height: 19px;
 }
 
 .sr-only {
@@ -294,41 +217,5 @@ const displayRoleLabel = computed(() => {
   height: 1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
-}
-
-/* Ligne de séparation */
-.divider {
-  width: 100%;
-  height: 1px;
-  background-color: #f3f4f6;
-  margin-bottom: 10px;
-}
-
-/* Statistiques */
-.stats-container {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0 8px;
-}
-
-.stat-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.stat-value {
-  font-size: 16px;
-  font-weight: 700;
-  color: #111827;
-}
-
-.stat-label {
-  font-size: 11px;
-  color: #9ca3af;
-  font-weight: 500;
-  margin-top: 4px;
 }
 </style>

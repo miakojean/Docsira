@@ -6,7 +6,10 @@
       :is-online="notifPopup.isOnline"
     />
     <TutorialManager />
-    <NuxtPage />
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+    <PwaInstallBanner />
   </div>
 </template>
 
@@ -15,6 +18,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { checkConnection, watchConnection } from './services/network';
 import isConnected from './components/tools/isConnected.vue';
 import TutorialManager from './components/tutorial/TutorialManager.vue';
+import PwaInstallBanner from './components/mobile/PwaInstallBanner.vue';
 
 const notifPopup = ref({
   isVisible: false,

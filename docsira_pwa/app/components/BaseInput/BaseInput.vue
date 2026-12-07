@@ -149,11 +149,9 @@ defineExpose({
 
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.55rem;
   font-family: sans-serif;
   width: 100%;
-  max-width: 350px;
-
 }
 
 .input-label {
@@ -177,15 +175,16 @@ defineExpose({
 
 .form-input {
   width: 100%;
-  padding: 0.8rem;
-  font-size: 1rem;
-  line-height: 1.5;
+  min-height: 48px;
+  padding: 0.72rem 0.95rem;
+  font-size: 16px;
+  line-height: 1.45;
   color: var(--text-color);
   background-color: #fff;
   background-clip: padding-box;
-  border: 1px solid var(--border-color);
+  border: 1px solid #cbd5e1;
   outline: none;
-  border-radius: 1.5rem;
+  border-radius: 12px;
   transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 

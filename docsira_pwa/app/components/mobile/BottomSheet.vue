@@ -6,14 +6,30 @@
           class="sheet-panel"
           role="dialog"
           aria-modal="true"
-          :style="{ maxHeight }"
+          :style="{
+            maxHeight,
+            transform: dragOffsetY > 0 ? `translateY(${dragOffsetY}px)` : undefined,
+            transition: isDragging ? 'none' : undefined,
+          }"
           @click.stop
         >
-          <div class="sheet-handle-bar" aria-hidden="true">
+          <div
+            class="sheet-handle-bar"
+            aria-hidden="true"
+            @touchstart.passive="onDragStart"
+            @touchmove.passive="onDragMove"
+            @touchend="onDragEnd"
+          >
             <span class="sheet-handle"></span>
           </div>
 
-          <header v-if="title || subtitle" class="sheet-header">
+          <header
+            v-if="title || subtitle"
+            class="sheet-header"
+            @touchstart.passive="onDragStart"
+            @touchmove.passive="onDragMove"
+            @touchend="onDragEnd"
+          >
             <div class="sheet-titles">
               <h3 v-if="title" class="sheet-title">{{ title }}</h3>
               <p v-if="subtitle" class="sheet-subtitle">{{ subtitle }}</p>
@@ -38,7 +54,7 @@
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -50,7 +66,7 @@ const props = withDefaults(
   {
     title: '',
     subtitle: '',
-    maxHeight: '85dvh',
+    maxHeight: '88dvh',
   }
 );
 
@@ -58,9 +74,42 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
+const dragStartY = ref<number | null>(null);
+const dragOffsetY = ref(0);
+const isDragging = ref(false);
+
+function onDragStart(event: TouchEvent) {
+  const touch = event.touches[0];
+  if (!touch) return;
+  dragStartY.value = touch.clientY;
+  isDragging.value = true;
+}
+
+function onDragMove(event: TouchEvent) {
+  if (!isDragging.value || dragStartY.value === null) return;
+  const touch = event.touches[0];
+  if (!touch) return;
+  const delta = touch.clientY - dragStartY.value;
+  dragOffsetY.value = delta > 0 ? delta : 0;
+}
+
+function onDragEnd() {
+  if (!isDragging.value) return;
+  const shouldClose = dragOffsetY.value > 72;
+  dragStartY.value = null;
+  isDragging.value = false;
+  dragOffsetY.value = 0;
+  if (shouldClose) {
+    emit('close');
+  }
+}
+
 watch(
   () => props.isOpen,
   (open) => {
+    dragOffsetY.value = 0;
+    dragStartY.value = null;
+    isDragging.value = false;
     if (typeof document !== 'undefined') {
       document.body.style.overflow = open ? 'hidden' : '';
     }
@@ -150,14 +199,15 @@ onUnmounted(() => {
 }
 
 .sheet-close-btn {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   padding: 0;
+  margin: -6px -6px 0 0;
   border-radius: 999px;
   border: 1px solid #e2e8f0;
   background: #f8fafc;
   color: #475569;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { api } from "../services/api";
+import { useNotificationStore } from "./notificationStore";
 
 export type TypeClient = "PERSONNE_PHYSIQUE" | "PERSONNE_MORALE";
 export type StatutClient = "ACTIF" | "INACTIF" | "PROSPECT" | "ARCHIVE";
@@ -210,7 +211,15 @@ export const useClientStore = defineStore("client", () => {
           fieldErrors.value.non_field_errors || data?.message || "Création du client impossible";
         return false;
       }
-      if (data?.client) clients.value.unshift(data.client);
+      if (data?.client) {
+        clients.value.unshift(data.client);
+        if (data.client.id) {
+          useNotificationStore().recordSelfAction(
+            `new_client:${data.client.id}`,
+            data.client.date_creation || new Date().toISOString(),
+          );
+        }
+      }
       await fetchClients();
       return true;
     } catch (error) {

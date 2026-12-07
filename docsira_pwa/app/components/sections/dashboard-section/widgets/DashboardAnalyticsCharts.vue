@@ -1,11 +1,15 @@
 <template>
   <section class="charts-grid">
-    <!-- Graphique 1 : Donut Dossiers terminés / En cours / Archivés -->
-    <article class="chart-card">
+    <!-- Carousel horizontal swipeable sur mobile -->
+    <div ref="trackRef" class="charts-carousel" @scroll.passive="onCarouselScroll">
+      <!-- Graphique 1 : Donut Répartition du Workspace (strictement non archivé) -->
+      <article class="chart-card">
       <header class="card-head">
         <div>
-          <h4 class="card-title">Dossiers terminés & archivés</h4>
-          <span class="card-sub">Répartition sur {{ totalDossiers }} dossier{{ totalDossiers > 1 ? 's' : '' }}</span>
+          <h4 class="card-title">Répartition du Workspace</h4>
+          <span class="card-sub">
+            {{ totalDossiers }} dossier{{ totalDossiers > 1 ? 's' : '' }} actif{{ totalDossiers > 1 ? 's' : '' }} · {{ workspaceDocumentsCount }} document{{ workspaceDocumentsCount > 1 ? 's' : '' }}
+          </span>
         </div>
       </header>
 
@@ -43,18 +47,17 @@
       </div>
     </article>
 
-    <!-- Graphique 2 : Évolution mensuelle (Créés, Terminés, Archivés) -->
+    <!-- Graphique 2 : Activité mensuelle du Workspace (Créés, Terminés) -->
     <article class="chart-card">
       <header class="card-head">
         <div>
-          <h4 class="card-title">Évolution sur 6 mois</h4>
-          <span class="card-sub">Créés, terminés et archivés par mois</span>
+          <h4 class="card-title">Activité Workspace (6 mois)</h4>
+          <span class="card-sub">Dossiers actifs créés et terminés par mois</span>
         </div>
 
         <div class="bars-legend">
           <span class="bar-leg-item"><i class="legend-dot" style="background: #005792"></i>Créés</span>
           <span class="bar-leg-item"><i class="legend-dot" style="background: #10b981"></i>Terminés</span>
-          <span class="bar-leg-item"><i class="legend-dot" style="background: #7c3aed"></i>Archivés</span>
         </div>
       </header>
 
@@ -70,7 +73,7 @@
             v-for="point in monthlySeries"
             :key="point.key"
             class="month-col"
-            :title="`${point.label} : ${point.created} créé(s), ${point.completed} terminé(s), ${point.archived} archivé(s)`"
+            :title="`${point.label} : ${point.created} créé(s), ${point.completed} terminé(s)`"
           >
             <div class="bars-pair">
               <span
@@ -81,38 +84,73 @@
                 class="bar-col bar-completed"
                 :style="{ height: `${barHeight(point.completed)}%` }"
               ></span>
-              <span
-                class="bar-col bar-archived"
-                :style="{ height: `${barHeight(point.archived)}%` }"
-              ></span>
             </div>
             <span class="month-label">{{ point.label }}</span>
           </div>
         </div>
       </div>
-    </article>
+      </article>
+    </div>
+
+    <div class="carousel-dots" role="tablist" aria-label="Graphiques analytiques">
+      <button
+        type="button"
+        class="dot-btn"
+        :class="{ active: activeSlide === 0 }"
+        aria-label="Afficher la répartition des dossiers"
+        @click="scrollToSlide(0)"
+      ></button>
+      <button
+        type="button"
+        class="dot-btn"
+        :class="{ active: activeSlide === 1 }"
+        aria-label="Afficher l'évolution sur 6 mois"
+        @click="scrollToSlide(1)"
+      ></button>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { DashboardMonthlyPoint } from '../../../../stores/dashboardStore';
+
+const trackRef = ref<HTMLElement | null>(null);
+const activeSlide = ref(0);
+
+function onCarouselScroll() {
+  const el = trackRef.value;
+  if (!el || el.clientWidth <= 0) return;
+  activeSlide.value = el.scrollLeft >= el.clientWidth * 0.45 ? 1 : 0;
+}
+
+function scrollToSlide(index: number) {
+  const el = trackRef.value;
+  if (!el) return;
+  activeSlide.value = index;
+  el.scrollTo({
+    left: index * el.clientWidth,
+    behavior: 'smooth',
+  });
+}
 
 const props = withDefaults(
   defineProps<{
     totalDossiers?: number;
     completedDossiers?: number;
     completedPercentage?: number;
-    archivedDossiers?: number;
+    waitingDossiers?: number;
     activeDossiers?: number;
+    workspaceDocumentsCount?: number;
     monthlyActivity?: DashboardMonthlyPoint[];
   }>(),
   {
     totalDossiers: 0,
     completedDossiers: 0,
     completedPercentage: 0,
-    archivedDossiers: 0,
+    waitingDossiers: 0,
     activeDossiers: 0,
+    workspaceDocumentsCount: 0,
     monthlyActivity: () => [],
   },
 );
@@ -123,12 +161,12 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const donutSegments = computed(() => {
   const total = Math.max(
     0,
-    props.completedDossiers + props.activeDossiers + props.archivedDossiers,
+    props.completedDossiers + props.activeDossiers + props.waitingDossiers,
   );
   const items = [
     { key: 'completed', label: 'Terminés', count: props.completedDossiers, color: '#10b981' },
     { key: 'active', label: 'En cours', count: props.activeDossiers, color: '#005792' },
-    { key: 'archived', label: 'Archivés', count: props.archivedDossiers, color: '#7c3aed' },
+    { key: 'waiting', label: 'En attente / Bloqués', count: props.waitingDossiers, color: '#f59e0b' },
   ];
 
   let accOffset = 0;
@@ -163,7 +201,7 @@ const monthlySeries = computed(() => {
 const maxBarValue = computed(() => {
   let maxVal = 1;
   for (const p of monthlySeries.value) {
-    maxVal = Math.max(maxVal, p.created, p.completed, p.archived);
+    maxVal = Math.max(maxVal, p.created, p.completed);
   }
   return maxVal;
 });
@@ -176,20 +214,60 @@ function barHeight(val: number): number {
 
 <style scoped>
 .charts-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  gap: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.charts-carousel {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.charts-carousel::-webkit-scrollbar {
+  display: none;
 }
 
 .chart-card {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
   background: #ffffff;
-  border: 1px solid #e8edf4;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
-  padding: 1.05rem 1.2rem;
+  padding: 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  gap: 0.85rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.carousel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.dot-btn {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.dot-btn.active {
+  width: 22px;
+  background: var(--brand-primary, #005792);
 }
 
 .card-head {
@@ -393,10 +471,6 @@ function barHeight(val: number): number {
 
 .bar-completed {
   background: #10b981;
-}
-
-.bar-archived {
-  background: #7c3aed;
 }
 
 .month-label {

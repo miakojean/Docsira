@@ -31,9 +31,25 @@ export function useMobileDevice() {
     () => typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   );
 
+  function canShareFiles(files: File[]): boolean {
+    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
+    if (files.length === 0) return false;
+    if (typeof navigator.canShare !== 'function') return false;
+    try {
+      return navigator.canShare({ files });
+    } catch {
+      return false;
+    }
+  }
+
   async function shareNative(data: ShareData): Promise<boolean> {
     if (!canNativeShare.value) return false;
     try {
+      if (data.files && data.files.length > 0 && !canShareFiles(data.files)) {
+        const { files: _ignored, ...rest } = data;
+        await navigator.share(rest);
+        return true;
+      }
       await navigator.share(data);
       return true;
     } catch {
@@ -45,6 +61,7 @@ export function useMobileDevice() {
     isMobile,
     isPhone,
     canNativeShare,
+    canShareFiles,
     shareNative,
   };
 }

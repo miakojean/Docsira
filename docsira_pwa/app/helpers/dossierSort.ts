@@ -6,6 +6,7 @@ export const DOSSIER_STATUT_OPTIONS: DossierTypeOption[] = [
   { value: 'NOUVEAU', label: 'Nouveaux' },
   { value: 'EN_COURS', label: 'En cours' },
   { value: 'EN_ATTENTE', label: 'En attente' },
+  { value: 'BLOQUE', label: 'Bloqués' },
   { value: 'TERMINE', label: 'Terminés' },
   { value: 'CLOTURE', label: 'Clôturés' },
 ];

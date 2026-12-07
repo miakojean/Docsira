@@ -1,11 +1,11 @@
 <template>
   <aside
     class="comments-sidebar"
-    :class="{ 'is-collapsed': !isOpen }"
+    :class="{ 'is-collapsed': !isOpen && !inlineMobile, 'is-inline-mobile': inlineMobile }"
     aria-label="Commentaires collaborateurs"
   >
     <!-- État replié : rail vertical avec l'icône commentaire et le partage -->
-    <div v-if="!isOpen" class="collapsed-rail">
+    <div v-if="!isOpen && !inlineMobile" class="collapsed-rail">
       <button
         type="button"
         class="comment-icon-btn"
@@ -40,7 +40,7 @@
 
     <!-- État ouvert : panneau latéral des commentaires -->
     <template v-else>
-      <header class="panel-header">
+      <header v-if="!inlineMobile" class="panel-header">
         <h3 class="panel-title">Commentaires</h3>
         <button
           type="button"
@@ -404,12 +404,14 @@ const props = withDefaults(
     unreadCount?: number;
     latestUnread?: UnreadCommentPreview | null;
     canShare?: boolean;
+    inlineMobile?: boolean;
   }>(),
   {
     documents: () => [],
     unreadCount: 0,
     latestUnread: null,
     canShare: true,
+    inlineMobile: false,
   }
 );
 
@@ -1270,15 +1272,33 @@ function formatFullDate(iso: string): string {
     display: none;
   }
 
-  .comments-sidebar:not(.is-collapsed) {
+  .comments-sidebar:not(.is-collapsed):not(.is-inline-mobile) {
     position: fixed;
     inset: 0;
-    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     width: 100%;
     max-width: 100%;
     height: auto;
     z-index: 95;
     border-left: none;
   }
+}
+
+.comments-sidebar.is-inline-mobile {
+  position: static;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  min-height: 60dvh;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.comments-sidebar.is-inline-mobile .comment-textarea {
+  font-size: 16px;
+  min-height: 52px;
 }
 </style>

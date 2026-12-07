@@ -152,19 +152,51 @@ export const useDocumentStore = defineStore("documents", () => {
   const isUploading = ref(false);
   const errorMessage = ref("");
 
+  const WORKSPACE_DOCS_CACHE_KEY = "docsira_pwa:workspace_documents_cache";
+
+  function saveWorkspaceDocsCache(items: DossierDocument[]) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(WORKSPACE_DOCS_CACHE_KEY, JSON.stringify(items.slice(0, 150)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function loadWorkspaceDocsCache(): DossierDocument[] {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(WORKSPACE_DOCS_CACHE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as DossierDocument[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async function fetchAllDocuments() {
     isLoading.value = true;
     errorMessage.value = "";
     try {
       const items = await fetchAllDocumentPages("/affairs/documents/");
       if (!items) {
+        const cached = loadWorkspaceDocsCache();
+        if (cached.length > 0 && allDocuments.value.length === 0) {
+          allDocuments.value = cached;
+        }
         errorMessage.value = "Impossible de charger les documents";
         return false;
       }
       allDocuments.value = items;
+      saveWorkspaceDocsCache(items);
       return true;
     } catch (error) {
       console.error(error);
+      const cached = loadWorkspaceDocsCache();
+      if (cached.length > 0 && allDocuments.value.length === 0) {
+        allDocuments.value = cached;
+      }
       errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
       return false;
     } finally {

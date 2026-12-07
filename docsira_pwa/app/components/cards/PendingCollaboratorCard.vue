@@ -1,32 +1,29 @@
 <template>
-  <div class="collaborator-card pending-card">
-    <button v-if="canDelete" class="delete-btn" @click="$emit('delete', email)" title="Supprimer l'invitation">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="delete-icon">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-      </svg>
-    </button>
-    <!-- Options or status indicator -->
-    <div class="status-line">
-      <span class="status-dot"></span>
-      <span>En attente</span>
-    </div>
+  <div class="pending-collab-card">
+    <div class="pending-top">
+      <span class="status-pill">
+        <i class="status-dot"></i>
+        <span>Invitation en attente</span>
+      </span>
 
-    <!-- Avatar (Placeholder for pending) -->
-    <div class="avatar-container">
-      <div class="avatar-placeholder">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="avatar-icon">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
+      <button
+        v-if="canDelete"
+        type="button"
+        class="delete-btn"
+        aria-label="Supprimer l'invitation"
+        @click="$emit('delete', email)"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="delete-svg">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
         </svg>
-      </div>
+      </button>
     </div>
 
-    <!-- Info -->
-    <div class="info-container">
-      <h3 class="name">{{ email }}</h3>
-      <p class="role">Invitation envoyée</p>
+    <div class="pending-email-row">
+      <strong class="pending-email">{{ email }}</strong>
     </div>
 
-    <div class="role-row">
+    <div class="pending-controls">
       <select
         v-if="canManageRoles && memberId"
         class="role-select"
@@ -41,13 +38,24 @@
       <span v-else class="role-plain">{{ displayRoleLabel }}</span>
     </div>
 
-    <!-- Divider -->
-    <div class="divider"></div>
-
-    <button v-if="canManageRoles || canDelete" class="resend-btn" @click="$emit('resend', email)" :disabled="isLoading">
-        <span v-if="!isLoading">Renvoyer l'invitation</span>
-        <LogoLoader v-else size="sm" :inline="true" />
-    </button>
+    <div v-if="canManageRoles || canDelete" class="pending-footer">
+      <button
+        type="button"
+        class="btn-copy-link"
+        @click="$emit('copyLink', email)"
+      >
+        Copier le lien d'accès
+      </button>
+      <button
+        type="button"
+        class="btn-resend"
+        :disabled="isLoading"
+        @click="$emit('resend', email)"
+      >
+        <span v-if="!isLoading">Renvoyer</span>
+        <LogoLoader v-else size="xs" :inline="true" />
+      </button>
+    </div>
   </div>
 </template>
 
@@ -79,6 +87,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'resend', email: string): void;
   (e: 'delete', email: string): void;
+  (e: 'copyLink', email: string): void;
   (e: 'changeRole', payload: { id: string; role: CollaboratorRole }): void;
 }>();
 
@@ -98,172 +107,123 @@ const displayRoleLabel = computed(() => {
 </script>
 
 <style scoped>
-/* Reset box-sizing */
-.collaborator-card *,
-.collaborator-card *::before,
-.collaborator-card *::after {
-  box-sizing: border-box;
-  font-family: inherit;
-}
-
-.collaborator-card {
-  background-color: #ffffff;
+.pending-collab-card {
+  width: 100%;
+  background: #ffffff;
+  border: 1.5px dashed #cbd5e1;
   border-radius: 16px;
-  padding: 24px;
+  padding: 0.9rem 1rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  position: relative;
-  width: 100%;
-  max-width: 280px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  border: 1px dashed #d1d5db; /* Dashed border for pending */
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  gap: 0.6rem;
 }
 
-.collaborator-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
-}
-
-.status-line {
-  position: absolute;
-  top: 16px;
-  left: 16px;
+.pending-top {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #fffbeb;
   color: #b45309;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: #f59e0b;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f59e0b;
 }
 
-.role-row {
-  width: 100%;
-  display: flex;
+.delete-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: -6px -6px 0 0;
+  border: none;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #ef4444;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+.delete-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.pending-email-row {
+  min-width: 0;
+}
+
+.pending-email {
+  font-size: 0.92rem;
+  color: var(--brand-dark, #002945);
+  word-break: break-word;
 }
 
 .role-select {
   width: 100%;
-  max-width: 185px;
-  padding: 0.32rem 0.6rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 12px;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 16px;
   font-weight: 600;
-  color: #334155;
-  background-color: #f8fafc;
-  cursor: pointer;
-  outline: none;
 }
 
 .role-plain {
-  font-size: 12px;
+  font-size: 0.8rem;
   font-weight: 600;
   color: #64748b;
 }
 
-/* Avatar */
-.avatar-container {
-  margin-top: 8px;
-  margin-bottom: 16px;
+.pending-footer {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #f1f5f9;
 }
 
-.avatar-placeholder {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background-color: #f3f4f6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #9ca3af;
-}
-
-.avatar-icon {
-  width: 28px;
-  height: 28px;
-}
-
-/* Informations */
-.info-container {
-  text-align: center;
-  margin-bottom: 16px;
-}
-
-.name {
-  font-size: 14px;
-  font-weight: 600;
-  color: #374151;
-  margin: 0;
-  word-break: break-all;
-}
-
-.role {
-  font-size: 12px;
-  color: #9ca3af;
-  margin: 4px 0 0 0;
-}
-
-/* Ligne de séparation */
-.divider {
-  width: 100%;
-  height: 1px;
-  background-color: #f3f4f6;
-  margin-bottom: 16px;
-}
-
-/* Bouton Renvoyer */
-.resend-btn {
-  background: transparent;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  color: #4b5563;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 6px 12px;
+.btn-copy-link,
+.btn-resend {
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.resend-btn:hover {
-  background-color: #f9fafb;
-  border-color: #d1d5db;
-  color: #111827;
+.btn-copy-link {
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: var(--brand-primary, #005792);
 }
 
-/* Bouton de suppression */
-.delete-btn {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: #ef4444; /* red-500 */
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.2s ease, transform 0.2s ease;
+.btn-resend {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
 }
 
-.delete-btn:hover {
-  color: #dc2626; /* red-600 */
-  transform: scale(1.1);
-}
-
-.delete-icon {
-  width: 20px;
-  height: 20px;
+.btn-resend:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>

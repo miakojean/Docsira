@@ -7,16 +7,44 @@
     <!-- VUE 1 : GRANDS DOSSIERS REGROUPÉS PAR DATE -->
     <template v-else-if="!openedFolder">
       <div v-if="dossierStore.archiveFolders.length > 0" class="content-container">
-        <div v-if="filteredFolders.length > 0" class="flex-1 flex flex-col justify-between gap-4">
-          <div class="folders-grid">
-            <ArchiveDateFolderCard
+        <div v-if="filteredFolders.length > 0" class="flex-1 flex flex-col gap-3">
+          <div class="archive-periods-list">
+            <article
               v-for="folder in paginatedFolders"
               :key="folder.id"
-              :folder="folder"
-              :canEdit="authStore.canEdit"
-              @open="openFolder"
-              @delete="askDeleteFolder"
-            />
+              class="archive-period-card"
+              @click="openFolder(folder)"
+            >
+              <div class="period-icon-box" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="period-svg">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                </svg>
+              </div>
+
+              <div class="period-copy">
+                <div class="period-top-row">
+                  <strong class="period-name">{{ folder.name }}</strong>
+                  <span class="period-count-badge">
+                    {{ folder.dossiers_count }} dossier{{ folder.dossiers_count > 1 ? 's' : '' }}
+                  </span>
+                </div>
+                <p v-if="folder.preview_titles?.length" class="period-preview">
+                  {{ folder.preview_titles.slice(0, 2).join(' · ') }}
+                </p>
+              </div>
+
+              <button
+                v-if="authStore.canEdit"
+                type="button"
+                class="period-menu-btn"
+                aria-label="Actions du dossier d'archive"
+                @click.stop="mobileActionFolder = folder"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="period-menu-svg">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
+                </svg>
+              </button>
+            </article>
           </div>
 
           <Pagination
@@ -56,36 +84,20 @@
       </div>
     </template>
 
-    <!-- VUE 2 : À L'INTÉRIEUR D'UN GRAND DOSSIER (tri par statut actif ici) -->
+    <!-- VUE 2 : À L'INTÉRIEUR D'UN GRAND DOSSIER (cartes tactiles 100% mobiles) -->
     <template v-else>
-      <div class="folder-breadcrumb-bar">
-        <div class="breadcrumb-left">
-          <button type="button" class="btn-back-folders" @click="closeFolder">
-            ← Retour aux archives
-          </button>
-          <div class="folder-heading">
-            <h4 class="opened-folder-title">{{ openedFolder.name }}</h4>
-            <span class="opened-folder-count">
-              {{ dossiersInOpenedFolder.length }} dossier{{ dossiersInOpenedFolder.length > 1 ? 's' : '' }}
-            </span>
-          </div>
-        </div>
-      </div>
-
       <div v-if="dossiersInOpenedFolder.length > 0" class="content-container">
-        <div v-if="filteredDossiers.length > 0" class="flex-1 flex flex-col justify-between gap-4">
-          <div class="dossiers-grid">
-            <affairsCards
+        <div v-if="filteredDossiers.length > 0" class="flex-1 flex flex-col gap-3">
+          <div class="archive-dossiers-stack">
+            <MobileDossierRowCard
               v-for="d in paginatedDossiers"
               :key="d.id"
               :dossier="d"
-              :isClientCard="false"
               :canEdit="authStore.canEdit"
-              @goTo="openDossier(d)"
+              :isOnline="isOnline"
               @open="openDossier(d)"
               @details="openDossierDetails(d)"
               @edit="openDossierEdit(d)"
-              @rename="openDossierEdit(d)"
               @unarchive="handleUnarchive(d)"
               @delete="openDossierDelete(d)"
             />
@@ -177,14 +189,36 @@
       @close="isSuccess = false"
       @handleEvent="isSuccess = false"
     />
+
+    <BottomSheet
+      :isOpen="!!mobileActionFolder"
+      :title="mobileActionFolder?.name || 'Archive'"
+      :subtitle="mobileActionFolder ? `${mobileActionFolder.dossiers_count} dossier${mobileActionFolder.dossiers_count > 1 ? 's' : ''}` : ''"
+      @close="mobileActionFolder = null"
+    >
+      <div class="period-sheet-actions">
+        <button type="button" class="period-sheet-btn" @click="triggerFolderOpen">
+          Ouvrir cette archive
+        </button>
+        <button
+          v-if="authStore.canEdit"
+          type="button"
+          class="period-sheet-btn is-danger"
+          :disabled="!isOnline"
+          @click="triggerFolderDelete"
+        >
+          Mettre à la corbeille
+        </button>
+      </div>
+    </BottomSheet>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import affairsCards from '../../cards/affairsCards.vue';
-import ArchiveDateFolderCard from './ArchiveDateFolderCard.vue';
+import MobileDossierRowCard from '../../mobile/MobileDossierRowCard.vue';
+import BottomSheet from '../../mobile/BottomSheet.vue';
 import emptyCards from '../../cards/emptyCards.vue';
 import LogoLoader from '../../tools/LogoLoader.vue';
 import Pagination from '../../tools/Pagination.vue';
@@ -228,9 +262,26 @@ const authStore = useAuthStore();
 
 const pageSize = 10;
 const currentPage = ref(1);
-const foldersPageSize = 10;
+const foldersPageSize = 12;
 const foldersCurrentPage = ref(1);
 const openedFolderId = ref<string | null>(null);
+const mobileActionFolder = ref<ArchiveFolder | null>(null);
+
+function triggerFolderOpen() {
+  const folder = mobileActionFolder.value;
+  mobileActionFolder.value = null;
+  if (folder) void openFolder(folder);
+}
+
+function triggerFolderDelete() {
+  const folder = mobileActionFolder.value;
+  mobileActionFolder.value = null;
+  if (folder) askDeleteFolder(folder);
+}
+
+defineExpose({
+  closeFolder,
+});
 
 const openedFolder = computed<ArchiveFolder | null>(() => {
   if (!openedFolderId.value) return null;
@@ -527,12 +578,11 @@ onMounted(async () => {
 }
 
 .content-container {
-  padding: 0.65rem 0.5rem;
+  padding: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  overflow-y: auto;
+  gap: 0.75rem;
 }
 
 .loader-area,
@@ -542,40 +592,142 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 1.5rem 0;
 }
 
-.folders-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 1.15rem 0.75rem;
+.archive-periods-list,
+.archive-dossiers-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.archive-period-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.archive-period-card:active {
+  transform: scale(0.98);
+}
+
+.period-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: var(--brand-primary, #005792);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.period-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.period-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.period-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.period-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--brand-dark, #002945);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.period-count-badge {
+  flex-shrink: 0;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--brand-primary, #005792);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.period-preview {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.period-menu-btn {
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.period-menu-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.period-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.period-sheet-btn {
   width: 100%;
-  padding-bottom: 1rem;
+  min-height: 48px;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
 
-.dossiers-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-  gap: 1.25rem 0.75rem;
-  width: 100%;
-  padding-bottom: 1rem;
+.period-sheet-btn.is-danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
 }
 
-@media (max-width: 640px) {
-  .folders-grid,
-  .dossiers-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    justify-items: center;
-    gap: 0.85rem 0.5rem;
-  }
-
-  .folder-breadcrumb-bar {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .btn-back-folders {
-    width: 100%;
-    justify-content: center;
-  }
+.period-sheet-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 </style>
