@@ -4,31 +4,15 @@
       <!-- 1. En-tête compact + 4 tuiles KPI strictement Workspace (zéro archivé) -->
       <DashboardWelcomeBanner
         :userName="displayUserName"
-        :totalDossiers="workspaceTotalDossiers"
         :activeDossiers="workspaceActiveDossiers"
         :completedDossiers="workspaceCompletedDossiers"
         :workspaceDocumentsCount="workspaceDocuments.length"
         :todayDeadlinesCount="todayDeadlinesCount"
         @navigate="navigateTo"
         @focus-deadlines="scrollToDeadlines"
-        @focus-documents="scrollToDocuments"
       />
 
-      <!-- 2. Documents présents dans le Workspace (non archivés) -->
-      <div ref="documentsSectionRef">
-        <DashboardWorkspaceDocuments
-          :documents="workspaceDocuments"
-          :dossierMap="dossierLookupMap"
-          :searchQuery="headerState.searchQuery"
-          :isLoading="documentStore.isLoading || dossierStore.isLoading"
-          :isOnline="isOnline"
-          @open-document="openWorkspaceDocument"
-          @open-dossier="openDossierDetail"
-          @view-workspace="navigateTo('/dashboard/affairs')"
-        />
-      </div>
-
-      <!-- 3. Priorités & Échéances avant le calendrier repliable -->
+      <!-- 2. Priorités & Échéances avant le calendrier repliable -->
       <div ref="deadlinesSectionRef">
         <DashboardDeadlinesCalendar
           :deadlines="workspaceDeadlines"
@@ -93,9 +77,6 @@ import {
 import { useNetworkStatus } from '../../../services/network';
 import { useConfigureMobileHeader } from '../../../composables/useMobileHeader';
 import DashboardWelcomeBanner from './widgets/DashboardWelcomeBanner.vue';
-import DashboardWorkspaceDocuments, {
-  type WorkspaceDossierMeta,
-} from './widgets/DashboardWorkspaceDocuments.vue';
 import DashboardAnalyticsCharts from './widgets/DashboardAnalyticsCharts.vue';
 import DashboardProgressTable from './widgets/DashboardProgressTable.vue';
 import DashboardDeadlinesCalendar from './widgets/DashboardDeadlinesCalendar.vue';
@@ -116,13 +97,12 @@ const { isOnline } = useNetworkStatus();
 const { headerState } = useConfigureMobileHeader(() => ({
   title: 'Accueil',
   searchable: true,
-  searchPlaceholder: 'Rechercher un document, un dossier ou un client...',
+  searchPlaceholder: 'Rechercher un dossier, un client ou une référence...',
 }));
 
 const isDeadlineModalOpen = ref(false);
 const modalInitialDate = ref(new Date().toISOString().slice(0, 10));
 const deadlinesSectionRef = ref<HTMLElement | null>(null);
-const documentsSectionRef = ref<HTMLElement | null>(null);
 
 const workspaceDossiers = computed(() =>
   dossierStore.allDossiers.filter((d) => !d.is_archived && !d.is_deleted)
@@ -131,18 +111,6 @@ const workspaceDossiers = computed(() =>
 const workspaceAffairIdSet = computed(
   () => new Set(workspaceDossiers.value.map((d) => String(d.id)))
 );
-
-const dossierLookupMap = computed<Record<string, WorkspaceDossierMeta>>(() => {
-  const map: Record<string, WorkspaceDossierMeta> = {};
-  for (const d of workspaceDossiers.value) {
-    map[String(d.id)] = {
-      title: d.title,
-      reference: d.reference_affair,
-      clientName: d.client?.nom_complet || 'Client',
-    };
-  }
-  return map;
-});
 
 const workspaceDocuments = computed<DossierDocument[]>(() => {
   const ids = workspaceAffairIdSet.value;
@@ -308,16 +276,8 @@ function openDossierDetail(id: string) {
   void router.push(`/dashboard/affairs/${id}`);
 }
 
-function openWorkspaceDocument(doc: DossierDocument) {
-  void router.push(`/dashboard/affairs/${doc.affair}?doc=${encodeURIComponent(doc.id)}`);
-}
-
 function scrollToDeadlines() {
   deadlinesSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function scrollToDocuments() {
-  documentsSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function openCreateDeadline(dateIso: string) {

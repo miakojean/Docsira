@@ -20,20 +20,26 @@
     </div>
 
     <div v-if="store.allDossiers.length > 0" class="content-container">
-      <div v-if="filteredDossiers.length > 0" class="cards-list-wrap" data-tour="workspace-dossiers-grid">
-        <MobileDossierRowCard
-          v-for="d in paginatedDossiers"
-          :key="d.id"
-          :dossier="d"
-          :canEdit="authStore.canEdit"
-          :isOnline="isOnline"
-          @open="openDossier(d)"
-          @details="openDetails(d)"
-          @edit="openEdit(d)"
-          @share="openShareDossier(d)"
-          @archive="handleArchiveDossier(d)"
-          @delete="openDelete(d)"
-        />
+      <div v-if="filteredDossiers.length > 0" class="cards-list-wrap">
+        <div class="dossiers-folder-grid" data-tour="workspace-dossiers-grid">
+          <affairsCards
+            v-for="d in paginatedDossiers"
+            :key="d.id"
+            :dossier="d"
+            :isClientCard="false"
+            :canEdit="authStore.canEdit"
+            :isOnline="isOnline"
+            @goTo="openDossier(d)"
+            @open="openDossier(d)"
+            @details="openDetails(d)"
+            @edit="openEdit(d)"
+            @rename="openEdit(d)"
+            @share="openShareDossier(d)"
+            @link="openShareDossier(d)"
+            @archive="handleArchiveDossier(d)"
+            @delete="openDelete(d)"
+          />
+        </div>
 
         <Pagination
           v-model="currentPage"
@@ -210,7 +216,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import emptyCards from '../../cards/emptyCards.vue';
-import MobileDossierRowCard from '../../mobile/MobileDossierRowCard.vue';
+import affairsCards from '../../cards/affairsCards.vue';
 import FilterChips, { type FilterChipItem } from '../../mobile/FilterChips.vue';
 import BottomSheet from '../../mobile/BottomSheet.vue';
 import addDossierModale from '../../modale/addDossierModale.vue';
@@ -564,7 +570,19 @@ onMounted(() => {
 .cards-list-wrap {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.85rem;
+}
+
+.dossiers-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 520px) {
+  .dossiers-folder-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .state-empty {

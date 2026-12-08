@@ -709,6 +709,7 @@ export function useAffairDocuments() {
     const tasks: Promise<unknown>[] = [
       refreshDossier(),
       docStore.fetchDocuments(affairId.value),
+      commentStore.fetchComments(affairId.value),
       commentStore.fetchUnreadStatus(affairId.value),
     ];
     await Promise.all(tasks);
@@ -717,9 +718,11 @@ export function useAffairDocuments() {
     commentPollTimer = window.setInterval(async () => {
       if (!affairId.value || (typeof document !== 'undefined' && document.hidden)) return;
       const state = await commentStore.fetchUnreadStatus(affairId.value);
-      if (isCommentsOpen.value && state && state.unreadCount > 0) {
+      if (state && state.unreadCount > 0) {
         await commentStore.fetchComments(affairId.value);
-        await markCommentsAsRead();
+        if (isCommentsOpen.value) {
+          await markCommentsAsRead();
+        }
       }
     }, 20000);
   });
@@ -731,6 +734,7 @@ export function useAffairDocuments() {
     const tasks: Promise<unknown>[] = [
       refreshDossier(),
       docStore.fetchDocuments(affairId.value),
+      commentStore.fetchComments(affairId.value),
       commentStore.fetchUnreadStatus(affairId.value),
     ];
     await Promise.all(tasks);

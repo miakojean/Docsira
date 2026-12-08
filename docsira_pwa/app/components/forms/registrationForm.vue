@@ -228,7 +228,7 @@ a{
 }
 
 .password-frame h4{
-    width: 100;
+    width: 100%;
 }
 
 .password-frame svg{

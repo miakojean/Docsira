@@ -5,16 +5,13 @@
         <span class="greeting-date">{{ formattedToday }}</span>
         <h2 class="greeting-title">Bonjour {{ firstName }}</h2>
       </div>
-      <span class="summary-chip">
-        {{ workspaceDocumentsCount }} doc{{ workspaceDocumentsCount > 1 ? 's' : '' }} · {{ totalDossiers }} dossier{{ totalDossiers > 1 ? 's' : '' }}
-      </span>
     </div>
 
     <div class="kpi-strip" data-tour="dashboard-cards">
       <button
         type="button"
         class="kpi-tile is-docs"
-        @click="emit('focus-documents')"
+        @click="emit('navigate', '/dashboard/affairs')"
       >
         <span class="kpi-val">{{ workspaceDocumentsCount }}</span>
         <span class="kpi-label">Documents actifs</span>
@@ -56,7 +53,6 @@ import { computed } from 'vue';
 const props = withDefaults(
   defineProps<{
     userName?: string;
-    totalDossiers?: number;
     activeDossiers?: number;
     completedDossiers?: number;
     workspaceDocumentsCount?: number;
@@ -64,7 +60,6 @@ const props = withDefaults(
   }>(),
   {
     userName: '',
-    totalDossiers: 0,
     activeDossiers: 0,
     completedDossiers: 0,
     workspaceDocumentsCount: 0,
@@ -75,7 +70,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'navigate', path: string): void;
   (e: 'focus-deadlines'): void;
-  (e: 'focus-documents'): void;
 }>();
 
 const firstName = computed(() => {
@@ -136,17 +130,6 @@ const formattedToday = computed(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.summary-chip {
-  flex-shrink: 0;
-  padding: 0.32rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 700;
 }
 
 .kpi-strip {

@@ -58,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 
 /**
  * Composant de pagination réutilisable.
@@ -111,6 +111,17 @@ const totalPages = computed(() =>
 );
 
 const currentPage = computed(() => Math.min(Math.max(1, props.modelValue), totalPages.value));
+
+watch(
+  [totalPages, () => props.modelValue],
+  ([maxPages, val]) => {
+    const clamped = Math.min(Math.max(1, val), maxPages);
+    if (clamped !== val) {
+      emit('update:modelValue', clamped);
+    }
+  },
+  { immediate: true }
+);
 
 /** Construit la liste des pages à afficher, ex : [1, '…', 4, 5, 6, '…', 12]. */
 const pageItems = computed<(number | typeof ELLIPSIS)[]>(() => {

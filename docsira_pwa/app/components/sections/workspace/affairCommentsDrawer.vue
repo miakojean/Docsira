@@ -464,6 +464,16 @@ watch(filteredMentionDocs, (list) => {
 });
 
 watch(
+  () => [props.isOpen || props.inlineMobile, props.affairId] as const,
+  ([visible, id]) => {
+    if (visible && id) {
+      void commentStore.fetchComments(id);
+    }
+  },
+  { immediate: true }
+);
+
+watch(
   () => props.affairId,
   () => {
     draftContent.value = '';

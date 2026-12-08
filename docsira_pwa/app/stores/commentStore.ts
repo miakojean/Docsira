@@ -113,13 +113,18 @@ export const useCommentStore = defineStore('comments', () => {
     try {
       const response = await api(`/affairs/${affairId}/comments/`, 'GET');
       const data = await response.json().catch(() => null);
-      if (!response.ok || !Array.isArray(data)) {
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.results)
+          ? data.results
+          : null;
+      if (!response.ok || !list) {
         errorMessage.value = extractError(data, 'Impossible de charger les commentaires');
         return false;
       }
       commentsByAffair.value = {
         ...commentsByAffair.value,
-        [affairId]: data as AffairComment[],
+        [affairId]: list as AffairComment[],
       };
       return true;
     } catch (error) {
@@ -160,13 +165,17 @@ export const useCommentStore = defineStore('comments', () => {
         ...unreadByAffair.value,
         [affairId]: { unreadCount: 0, latestUnread: null },
       };
-      const dossier = useClientDossierStore().allDossiers.find((d) => String(d.id) === String(affairId));
-      useNotificationStore().recordSelfComment(
-        affairId,
-        dossier?.title || 'Dossier',
-        created,
-        dossier ? `${dossier.client?.nom_complet || 'Client'} · ${dossier.reference_affair}` : undefined
-      );
+      try {
+        const dossier = useClientDossierStore().allDossiers.find((d) => String(d.id) === String(affairId));
+        useNotificationStore().recordSelfComment(
+          affairId,
+          dossier?.title || 'Dossier',
+          created,
+          dossier ? `${dossier.client?.nom_complet || 'Client'} · ${dossier.reference_affair}` : undefined
+        );
+      } catch {
+        // Ne jamais bloquer la création d'un commentaire si l'historique local échoue
+      }
       return created;
     } catch (error) {
       console.error(error);
