@@ -204,20 +204,59 @@ export const useDocumentStore = defineStore("documents", () => {
     }
   }
 
+  function saveAffairDocsCache(affairId: string, items: DossierDocument[]) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(`docsira_pwa:affair_docs_cache:${affairId}`, JSON.stringify(items.slice(0, 150)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function loadAffairDocsFallback(affairId: string): DossierDocument[] {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(`docsira_pwa:affair_docs_cache:${affairId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed as DossierDocument[];
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const source = allDocuments.value.length > 0 ? allDocuments.value : loadWorkspaceDocsCache();
+    return source.filter((doc) => String(doc.affair) === String(affairId));
+  }
+
   async function fetchDocuments(affairId: string) {
     isLoading.value = true;
     errorMessage.value = "";
     try {
       const items = await fetchAllDocumentPages(`/affairs/${affairId}/documents/`);
       if (!items) {
+        const fallback = loadAffairDocsFallback(affairId);
+        if (fallback.length > 0) {
+          documents.value = fallback;
+        } else if (documents.value.length > 0 && String(documents.value[0]?.affair) !== String(affairId)) {
+          documents.value = [];
+        }
         errorMessage.value = "Impossible de charger les documents";
-        documents.value = [];
         return false;
       }
       documents.value = items;
+      saveAffairDocsCache(affairId, items);
       return true;
     } catch (error) {
       console.error(error);
+      const fallback = loadAffairDocsFallback(affairId);
+      if (fallback.length > 0) {
+        documents.value = fallback;
+      } else if (documents.value.length > 0 && String(documents.value[0]?.affair) !== String(affairId)) {
+        documents.value = [];
+      }
       errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
       return false;
     } finally {

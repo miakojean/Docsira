@@ -43,7 +43,7 @@ export default {
         },
         actionText: {
           type: String,
-          default: 'Vous n\'êtes pas connecté à internet.'
+          default: 'Vous êtes actuellement en mode hors-ligne'
         },
         isOnline: {
           type: Boolean,
@@ -221,5 +221,16 @@ export default {
 
 .notif-icon-container.is-online svg {
   color: #10B981;
+}
+
+@media (max-width: 1023px) {
+  .notification-popup {
+    left: 14px;
+    right: 14px;
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: 440px;
+    margin: 0 auto;
+  }
 }
 </style>

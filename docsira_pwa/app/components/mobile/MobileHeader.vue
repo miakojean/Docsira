@@ -25,10 +25,6 @@
       </div>
 
       <div class="bar-right">
-        <span v-if="!isOnline" class="offline-pill" title="Mode hors-ligne">
-          Hors-ligne
-        </span>
-
         <button
           v-if="headerState.searchable"
           type="button"
@@ -417,17 +413,6 @@ onUnmounted(() => {
 .bar-svg {
   width: 21px;
   height: 21px;
-}
-
-.offline-pill {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 0.22rem 0.5rem;
-  border-radius: 999px;
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  white-space: nowrap;
 }
 
 .profile-anchor {

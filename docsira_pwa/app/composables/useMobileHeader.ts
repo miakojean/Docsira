@@ -26,6 +26,8 @@ const headerState = reactive({
   onMenuClick: null as (() => void) | null,
 });
 
+let activeOwner: symbol | null = null;
+
 export function useMobileHeader() {
   function resetSearch() {
     headerState.searchQuery = '';
@@ -39,8 +41,12 @@ export function useMobileHeader() {
 }
 
 export function useConfigureMobileHeader(getter: () => MobileHeaderConfig) {
+  const owner = Symbol('mobile-header-owner');
+  activeOwner = owner;
+
   const stop = watchEffect(() => {
     const cfg = getter();
+    activeOwner = owner;
     headerState.title = cfg.title;
     headerState.subtitle = cfg.subtitle ?? '';
     headerState.showBack = Boolean(cfg.showBack);
@@ -58,6 +64,8 @@ export function useConfigureMobileHeader(getter: () => MobileHeaderConfig) {
 
   onUnmounted(() => {
     stop();
+    if (activeOwner !== owner) return;
+    activeOwner = null;
     headerState.onBack = null;
     headerState.onMenuClick = null;
     headerState.showBack = false;

@@ -13,6 +13,9 @@ export default defineNuxtConfig({
 
   vite: {
     plugins: [tailwindcss()],
+    server: {
+      allowedHosts: true,
+    },
   },
 
   runtimeConfig: {
@@ -32,10 +35,13 @@ export default defineNuxtConfig({
           content: 'width=device-width, initial-scale=1, viewport-fit=cover',
         },
         { name: 'theme-color', content: '#005792' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'DocSira' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
       ],
       link: [
+        { rel: 'manifest', href: '/manifest.webmanifest' },
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
       ],
@@ -44,7 +50,12 @@ export default defineNuxtConfig({
 
   pwa: {
     registerType: 'autoUpdate',
+    client: {
+      installPrompt: true,
+      periodicSyncForUpdates: 3600,
+    },
     manifest: {
+      id: '/',
       name: 'DocSira',
       short_name: 'DocSira',
       description: 'Gestion documentaire et dossiers juridiques DocSira',
@@ -119,6 +130,7 @@ export default defineNuxtConfig({
     },
     generateSW: {
       navigateFallback: '/',
+      navigateFallbackAllowlist: [/^\/(?!api\/|share-target)/],
       navigateFallbackDenylist: [/^\/api\//, /^\/share-target/],
       globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
       runtimeCaching: [
@@ -132,10 +144,31 @@ export default defineNuxtConfig({
             url.pathname.startsWith('/sira/'),
           handler: 'NetworkOnly',
         },
+        {
+          urlPattern: ({ request, url }) =>
+            request.method === 'GET' &&
+            url.origin === self.location.origin &&
+            !url.pathname.startsWith('/api/') &&
+            !url.pathname.startsWith('/account/') &&
+            !url.pathname.startsWith('/Client/') &&
+            !url.pathname.startsWith('/affairs/') &&
+            !url.pathname.startsWith('/sira/') &&
+            url.pathname !== '/share-target',
+          handler: 'NetworkFirst',
+          options: {
+            cacheName: 'docsira-app-runtime',
+            expiration: {
+              maxEntries: 250,
+              maxAgeSeconds: 7 * 24 * 60 * 60,
+            },
+          },
+        },
       ],
     },
     devOptions: {
-      enabled: false,
+      enabled: true,
+      suppressWarnings: true,
+      type: 'classic',
     },
   },
 })

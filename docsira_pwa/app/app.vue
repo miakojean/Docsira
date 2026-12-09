@@ -35,7 +35,7 @@ onMounted(async () => {
   if (!estEnLigne) {
     notifPopup.value.isVisible = true;
     notifPopup.value.isOnline = false;
-    notifPopup.value.myMessage = "Vous n'êtes pas connecté à internet";
+    notifPopup.value.myMessage = 'Vous êtes actuellement en mode hors-ligne';
   }
 
   stopWatching = watchConnection((enLigne) => {
@@ -51,7 +51,7 @@ onMounted(async () => {
         notifPopup.value.isVisible = false;
       }, notifPopup.value.duration);
     } else {
-      notifPopup.value.myMessage = "Vous n'êtes pas connecté à internet";
+      notifPopup.value.myMessage = 'Vous êtes actuellement en mode hors-ligne';
     }
   }, estEnLigne);
 });

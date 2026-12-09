@@ -4,7 +4,7 @@
     <div class="deadlines-block">
       <div class="sub-head">
         <span class="sub-title">
-          {{ hasDayFilter ? `Échéances · ${shortSelectedDate}` : 'À faire / Prochaines échéances' }}
+          {{ hasDayFilter ? `Échéances · ${shortSelectedDate}` : 'Evènements' }}
         </span>
         <div class="dl-head-actions">
           <button

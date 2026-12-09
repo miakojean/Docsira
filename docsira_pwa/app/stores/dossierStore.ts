@@ -147,20 +147,53 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
     }
   }
 
+  const ARCHIVE_FOLDERS_CACHE_KEY = "docsira_pwa:archive_folders_cache";
+  const ARCHIVED_DOSSIERS_CACHE_KEY = "docsira_pwa:archived_dossiers_cache";
+
+  function saveJsonCache<T>(key: string, items: T[]) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(key, JSON.stringify(items.slice(0, 150)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function loadJsonCache<T>(key: string): T[] {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async function fetchArchiveFolders() {
     isLoading.value = true;
     errorMessage.value = "";
     try {
       const response = await api("/affairs/archive-folders/", "GET");
       if (!response.ok) {
+        const cached = loadJsonCache<ArchiveFolder>(ARCHIVE_FOLDERS_CACHE_KEY);
+        if (cached.length > 0 && archiveFolders.value.length === 0) {
+          archiveFolders.value = cached;
+        }
         errorMessage.value = "Impossible de charger les dossiers d'archive";
         return false;
       }
       const data = await response.json().catch(() => []);
       archiveFolders.value = Array.isArray(data) ? (data as ArchiveFolder[]) : [];
+      saveJsonCache(ARCHIVE_FOLDERS_CACHE_KEY, archiveFolders.value);
       return true;
     } catch (error) {
       console.error(error);
+      const cached = loadJsonCache<ArchiveFolder>(ARCHIVE_FOLDERS_CACHE_KEY);
+      if (cached.length > 0 && archiveFolders.value.length === 0) {
+        archiveFolders.value = cached;
+      }
       errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
       return false;
     } finally {
@@ -201,18 +234,28 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
         : "/affairs/archives/";
       const items = await fetchAllPages(url);
       if (!items) {
+        const cached = loadJsonCache<Dossier>(ARCHIVED_DOSSIERS_CACHE_KEY);
+        if (cached.length > 0 && archivedDossiers.value.length === 0) {
+          archivedDossiers.value = cached;
+        }
         errorMessage.value = "Impossible de charger les dossiers archivés";
         return false;
       }
       if (!folderId) {
         archivedDossiers.value = items;
+        saveJsonCache(ARCHIVED_DOSSIERS_CACHE_KEY, items);
       } else {
         const others = archivedDossiers.value.filter((d) => d.archive_folder !== folderId);
         archivedDossiers.value = [...items, ...others];
+        saveJsonCache(ARCHIVED_DOSSIERS_CACHE_KEY, archivedDossiers.value);
       }
       return true;
     } catch (error) {
       console.error(error);
+      const cached = loadJsonCache<Dossier>(ARCHIVED_DOSSIERS_CACHE_KEY);
+      if (cached.length > 0 && archivedDossiers.value.length === 0) {
+        archivedDossiers.value = cached;
+      }
       errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
       return false;
     } finally {

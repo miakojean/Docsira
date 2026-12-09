@@ -145,6 +145,21 @@
             <span class="chevron">›</span>
           </button>
 
+          <button
+            v-if="!isStandalone"
+            type="button"
+            class="menu-sheet-btn"
+            @click="handleInstallFromMenu"
+          >
+            <span class="menu-btn-left">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="menu-svg">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>Installer sur l'écran d'accueil</span>
+            </span>
+            <span class="chevron">›</span>
+          </button>
+
           <button type="button" class="menu-sheet-btn is-logout" @click="handleLogout">
             <span class="menu-btn-left">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="menu-svg">
@@ -163,11 +178,13 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../../stores/authStore';
+import { usePwaInstall } from '../../composables/usePwaInstall';
 import BottomSheet from './BottomSheet.vue';
 
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const { isStandalone, triggerInstall } = usePwaInstall();
 
 const isMenuOpen = ref(false);
 
@@ -206,6 +223,11 @@ function navigateTo(path: string) {
 function navigateFromSheet(path: string) {
   isMenuOpen.value = false;
   void router.push(path);
+}
+
+async function handleInstallFromMenu() {
+  isMenuOpen.value = false;
+  await triggerInstall();
 }
 
 async function handleLogout() {

@@ -75,19 +75,52 @@ export const useClientStore = defineStore("client", () => {
   const fieldErrors = ref<Record<string, string>>({});
   const errorMessage = ref("");
 
+  const CLIENTS_CACHE_KEY = "docsira_pwa:clients_cache";
+  const ARCHIVED_CLIENTS_CACHE_KEY = "docsira_pwa:archived_clients_cache";
+
+  function saveListCache(key: string, items: ClientListItem[]) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(key, JSON.stringify(items.slice(0, 200)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function loadListCache(key: string): ClientListItem[] {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as ClientListItem[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async function fetchClients() {
     isLoading.value = true;
     errorMessage.value = "";
     try {
       const items = await fetchAllPages("/Client/");
       if (!items) {
+        const cached = loadListCache(CLIENTS_CACHE_KEY);
+        if (cached.length > 0 && clients.value.length === 0) {
+          clients.value = cached;
+        }
         errorMessage.value = "Impossible de charger la liste des clients";
         return false;
       }
       clients.value = items;
+      saveListCache(CLIENTS_CACHE_KEY, items);
       return true;
     } catch (error) {
       console.error(error);
+      const cached = loadListCache(CLIENTS_CACHE_KEY);
+      if (cached.length > 0 && clients.value.length === 0) {
+        clients.value = cached;
+      }
       errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
       return false;
     } finally {
@@ -101,13 +134,22 @@ export const useClientStore = defineStore("client", () => {
     try {
       const items = await fetchAllPages("/Client/archives/");
       if (!items) {
+        const cached = loadListCache(ARCHIVED_CLIENTS_CACHE_KEY);
+        if (cached.length > 0 && archivedClients.value.length === 0) {
+          archivedClients.value = cached;
+        }
         errorMessage.value = "Impossible de charger les clients archivés";
         return false;
       }
       archivedClients.value = items;
+      saveListCache(ARCHIVED_CLIENTS_CACHE_KEY, items);
       return true;
     } catch (error) {
       console.error(error);
+      const cached = loadListCache(ARCHIVED_CLIENTS_CACHE_KEY);
+      if (cached.length > 0 && archivedClients.value.length === 0) {
+        archivedClients.value = cached;
+      }
       errorMessage.value = "Erreur serveur, veuillez réessayer plus tard";
       return false;
     } finally {
