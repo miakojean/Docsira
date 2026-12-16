@@ -68,10 +68,15 @@
         :recentClients="dashboardStore.stats.recent_clients"
         :userName="displayUserName"
         :canEdit="authStore.canEdit"
+        :isOnline="isOnline"
         :isLoading="dashboardStore.isLoadingDeadlines"
+        :isSaving="dashboardStore.isSavingDeadline"
         @add-deadline="openCreateDeadline"
         @open-affair="openDossierDetail"
+        @open-client="openClientDetail"
         @navigate="navigateTo"
+        @toggle-deadline="handleToggleDeadline"
+        @delete-deadline="handleDeleteDeadline"
       />
     </div>
 
@@ -84,6 +89,12 @@
       @close="closeDeadlineModal"
       @save="saveDeadline"
     />
+
+    <viewClientModale
+      :isOpen="isClientViewOpen"
+      :client="selectedClient"
+      @close="isClientViewOpen = false"
+    />
   </section>
 </template>
 
@@ -91,7 +102,13 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../../../stores/authStore';
-import { useDashboardStore, type DeadlinePayload } from '../../../stores/dashboardStore';
+import { useClientStore, type ClientListItem } from '../../../stores/clientStore';
+import {
+  useDashboardStore,
+  type DashboardDeadline,
+  type DashboardRecentClient,
+  type DeadlinePayload,
+} from '../../../stores/dashboardStore';
 import { useClientDossierStore } from '../../../stores/dossierStore';
 import { useNetworkStatus } from '../../../services/network';
 import DashboardWelcomeBanner from './widgets/DashboardWelcomeBanner.vue';
@@ -99,9 +116,11 @@ import DashboardAnalyticsCharts from './widgets/DashboardAnalyticsCharts.vue';
 import DashboardProgressTable from './widgets/DashboardProgressTable.vue';
 import DashboardDeadlinesCalendar from './widgets/DashboardDeadlinesCalendar.vue';
 import DeadlineModal from './widgets/DeadlineModal.vue';
+import viewClientModale from '../../modale/viewClientModale.vue';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const clientStore = useClientStore();
 const dashboardStore = useDashboardStore();
 const dossierStore = useClientDossierStore();
 const { isOnline } = useNetworkStatus();
@@ -109,6 +128,8 @@ const { isOnline } = useNetworkStatus();
 const searchQuery = ref('');
 const isDeadlineModalOpen = ref(false);
 const modalInitialDate = ref(new Date().toISOString().slice(0, 10));
+const isClientViewOpen = ref(false);
+const selectedClient = ref<ClientListItem | DashboardRecentClient | null>(null);
 
 const displayUserName = computed(() => {
   const first = authStore.user?.first_name?.trim() || '';
@@ -123,6 +144,35 @@ function navigateTo(path: string) {
 
 function openDossierDetail(id: string) {
   void router.push(`/dashboard/affairs/${id}`);
+}
+
+async function openClientDetail(recentClient: DashboardRecentClient) {
+  const targetId = String(recentClient.id);
+  const localMatch =
+    clientStore.clients.find((c) => String(c.id) === targetId) ??
+    clientStore.archivedClients.find((c) => String(c.id) === targetId);
+
+  selectedClient.value = localMatch || recentClient;
+  isClientViewOpen.value = true;
+
+  if (isOnline.value) {
+    const fullClient = await clientStore.fetchClientById(recentClient.id);
+    if (
+      fullClient &&
+      isClientViewOpen.value &&
+      String(selectedClient.value?.id) === targetId
+    ) {
+      selectedClient.value = fullClient;
+    }
+  }
+}
+
+async function handleToggleDeadline(deadline: DashboardDeadline) {
+  await dashboardStore.toggleDeadlineComplete(deadline);
+}
+
+async function handleDeleteDeadline(deadline: DashboardDeadline) {
+  await dashboardStore.deleteDeadline(deadline.id);
 }
 
 function handleSearchSubmit() {

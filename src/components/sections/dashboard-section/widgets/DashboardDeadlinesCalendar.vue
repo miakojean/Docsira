@@ -149,7 +149,7 @@
           :key="item.id"
           class="deadline-row"
           :class="{ completed: item.is_completed }"
-          @click="jumpToDate(item.due_date)"
+          @click="openDeadlineDetail(item)"
         >
           <div class="deadline-info">
             <div class="dl-top-line">
@@ -170,6 +170,8 @@
               </button>
             </div>
           </div>
+
+          <span class="dl-chevron" aria-hidden="true">›</span>
         </li>
       </ul>
 
@@ -193,18 +195,144 @@
 
       <ul v-else class="clients-list">
         <li v-for="(client, idx) in recentClients" :key="client.id" class="client-item">
-          <div class="client-avatar" :style="{ background: AVATAR_COLORS[idx % AVATAR_COLORS.length] }">
-            {{ clientInitials(client.nom_complet) }}
-          </div>
-          <div class="client-copy">
-            <span class="client-name">{{ client.nom_complet }}</span>
-            <span class="client-sub">
-              {{ client.type_client === 'PERSONNE_MORALE' ? 'Personne morale' : 'Personne physique' }} · {{ client.reference_client }}
-            </span>
-          </div>
+          <button
+            type="button"
+            class="client-item-btn"
+            @click="emit('open-client', client)"
+          >
+            <div class="client-avatar" :style="{ background: AVATAR_COLORS[idx % AVATAR_COLORS.length] }">
+              {{ clientInitials(client.nom_complet) }}
+            </div>
+            <div class="client-copy">
+              <span class="client-name">{{ client.nom_complet }}</span>
+              <span class="client-sub">
+                {{ client.type_client === 'PERSONNE_MORALE' ? 'Personne morale' : 'Personne physique' }} · {{ client.reference_client }}
+              </span>
+            </div>
+            <span class="client-chevron" aria-hidden="true">›</span>
+          </button>
         </li>
       </ul>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="selectedDeadline"
+        class="dl-modal-backdrop"
+        @click.self="closeDeadlineDetail"
+      >
+        <div
+          class="dl-modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Détails de l'évènement"
+        >
+          <header class="dl-modal-header">
+            <div class="dl-modal-head-copy">
+              <h4 class="dl-modal-title">{{ selectedDeadline.title }}</h4>
+              <span class="dl-modal-sub">{{ formattedFullDateTime(selectedDeadline) }}</span>
+            </div>
+            <button
+              type="button"
+              class="dl-modal-close"
+              aria-label="Fermer"
+              @click="closeDeadlineDetail"
+            >
+              ✕
+            </button>
+          </header>
+
+          <div class="dl-detail-body">
+            <div class="dl-detail-badges">
+              <span
+                class="dl-status-pill"
+                :class="selectedDeadline.is_completed ? 'is-done' : 'is-pending'"
+              >
+                {{ selectedDeadline.is_completed ? 'Terminée' : 'À faire' }}
+              </span>
+              <span class="dl-prio" :class="`p-${selectedDeadline.priority.toLowerCase()}`">
+                Priorité {{ priorityLabel(selectedDeadline.priority) }}
+              </span>
+            </div>
+
+            <div class="dl-detail-card">
+              <div class="dl-detail-row">
+                <span class="dl-k">Date & heure</span>
+                <strong class="dl-v">{{ formattedFullDateTime(selectedDeadline) }}</strong>
+              </div>
+
+              <div class="dl-detail-row">
+                <span class="dl-k">Description</span>
+                <p class="dl-desc" :class="{ 'is-empty': !selectedDeadline.description?.trim() }">
+                  {{ selectedDeadline.description?.trim() || 'Aucune description renseignée.' }}
+                </p>
+              </div>
+
+              <div v-if="selectedDeadline.affair_id" class="dl-detail-row">
+                <span class="dl-k">Dossier lié</span>
+                <button
+                  type="button"
+                  class="dl-affair-card-btn"
+                  @click="openLinkedAffair(selectedDeadline.affair_id)"
+                >
+                  <div class="dl-affair-copy">
+                    <strong>{{ selectedDeadline.affair_title || 'Voir le dossier' }}</strong>
+                    <span v-if="selectedDeadline.affair_reference">{{ selectedDeadline.affair_reference }}</span>
+                  </div>
+                  <span class="dl-affair-arrow">›</span>
+                </button>
+              </div>
+
+              <div v-if="selectedDeadline.created_by_name" class="dl-detail-row">
+                <span class="dl-k">Fixée par</span>
+                <strong class="dl-v">{{ selectedDeadline.created_by_name }}</strong>
+              </div>
+            </div>
+
+            <div v-if="canEdit" class="dl-detail-actions">
+              <button
+                type="button"
+                class="dl-btn-primary"
+                :class="{ 'is-reopen': selectedDeadline.is_completed }"
+                :disabled="!isOnline || isSaving"
+                @click="emit('toggle-deadline', selectedDeadline)"
+              >
+                {{ selectedDeadline.is_completed ? 'Marquer à faire' : 'Marquer comme terminée' }}
+              </button>
+
+              <div v-if="isConfirmingDelete" class="dl-delete-confirm">
+                <button
+                  type="button"
+                  class="dl-btn-danger"
+                  :disabled="!isOnline || isSaving"
+                  @click="confirmDeleteDeadline"
+                >
+                  Confirmer la suppression
+                </button>
+                <button
+                  type="button"
+                  class="dl-btn-cancel"
+                  :disabled="isSaving"
+                  @click="isConfirmingDelete = false"
+                >
+                  Annuler
+                </button>
+              </div>
+
+              <button
+                v-else
+                type="button"
+                class="dl-btn-danger-outline"
+                :disabled="!isOnline || isSaving"
+                @click="isConfirmingDelete = true"
+              >
+                Supprimer l'échéance
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </aside>
 </template>
 
@@ -229,20 +357,27 @@ const props = withDefaults(
     recentClients?: DashboardRecentClient[];
     userName?: string;
     canEdit?: boolean;
+    isOnline?: boolean;
     isLoading?: boolean;
+    isSaving?: boolean;
   }>(),
   {
     recentClients: () => [],
     userName: '',
     canEdit: true,
+    isOnline: true,
     isLoading: false,
+    isSaving: false,
   },
 );
 
 const emit = defineEmits<{
   (e: 'add-deadline', dateIso: string): void;
   (e: 'open-affair', affairId: string): void;
+  (e: 'open-client', client: DashboardRecentClient): void;
   (e: 'navigate', path: string): void;
+  (e: 'toggle-deadline', deadline: DashboardDeadline): void;
+  (e: 'delete-deadline', deadline: DashboardDeadline): void;
 }>();
 
 function toIsoDate(date: Date): string {
@@ -264,6 +399,13 @@ const viewYear = ref<number>(now.getFullYear());
 const viewMonth = ref<number>(now.getMonth());
 const isPickerOpen = ref(false);
 const showAllPlanned = ref(true);
+const selectedDeadlineId = ref<string | null>(null);
+const isConfirmingDelete = ref(false);
+
+const selectedDeadline = computed<DashboardDeadline | null>(() => {
+  if (!selectedDeadlineId.value) return null;
+  return props.deadlines.find((d) => String(d.id) === String(selectedDeadlineId.value)) ?? null;
+});
 
 const selectableYears = computed(() => {
   const baseYear = now.getFullYear();
@@ -365,6 +507,43 @@ function jumpToDate(iso: string) {
   selectedDate.value = iso;
 }
 
+function openDeadlineDetail(item: DashboardDeadline) {
+  jumpToDate(item.due_date);
+  isConfirmingDelete.value = false;
+  selectedDeadlineId.value = item.id;
+}
+
+function closeDeadlineDetail() {
+  selectedDeadlineId.value = null;
+  isConfirmingDelete.value = false;
+}
+
+function openLinkedAffair(affairId: string) {
+  closeDeadlineDetail();
+  emit('open-affair', affairId);
+}
+
+function confirmDeleteDeadline() {
+  if (!selectedDeadline.value) return;
+  const target = selectedDeadline.value;
+  closeDeadlineDetail();
+  emit('delete-deadline', target);
+}
+
+function formattedFullDateTime(item: DashboardDeadline): string {
+  const txt = parseIso(item.due_date).toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const formatted = txt.charAt(0).toUpperCase() + txt.slice(1);
+  if (item.due_time) {
+    return `${formatted} · ${item.due_time.slice(0, 5)}`;
+  }
+  return `${formatted} · Toute la journée`;
+}
+
 function shiftMonth(delta: number) {
   const next = new Date(viewYear.value, viewMonth.value + delta, 1);
   viewYear.value = next.getFullYear();
@@ -403,12 +582,20 @@ function closePicker() {
   isPickerOpen.value = false;
 }
 
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && selectedDeadlineId.value) {
+    closeDeadlineDetail();
+  }
+}
+
 onMounted(() => {
   window.addEventListener('click', closePicker);
+  window.addEventListener('keydown', onKeydown);
 });
 
 onUnmounted(() => {
   window.removeEventListener('click', closePicker);
+  window.removeEventListener('keydown', onKeydown);
 });
 </script>
 
@@ -800,7 +987,8 @@ onUnmounted(() => {
 
 .deadline-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 0.45rem;
   padding: 0.52rem 0.62rem;
   border-radius: 10px;
   background: #f8fafc;
@@ -899,11 +1087,34 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
+.dl-chevron {
+  font-size: 1.05rem;
+  line-height: 1;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
 .client-item {
+  list-style: none;
+}
+
+.client-item-btn {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.32rem 0.25rem;
+  padding: 0.42rem 0.45rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.client-item-btn:hover,
+.client-item-btn:active {
+  background: #f1f5f9;
 }
 
 .client-avatar {
@@ -920,9 +1131,17 @@ onUnmounted(() => {
 }
 
 .client-copy {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.client-chevron {
+  font-size: 1.05rem;
+  line-height: 1;
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
 .client-name {
@@ -945,5 +1164,254 @@ onUnmounted(() => {
 .muted-note {
   font-size: 0.76rem;
   color: #64748b;
+}
+
+.dl-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.dl-modal-card {
+  width: 100%;
+  max-width: 480px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.2rem 1.25rem;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.dl-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dl-modal-head-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.dl-modal-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dl-modal-sub {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.dl-modal-close {
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dl-modal-close:hover {
+  color: #f10317;
+}
+
+.dl-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.dl-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.74rem;
+}
+
+.dl-status-pill {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.74rem;
+}
+
+.dl-status-pill.is-pending {
+  background: rgba(0, 87, 146, 0.12);
+  color: var(--primary-color, #005792);
+}
+
+.dl-status-pill.is-done {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.dl-detail-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dl-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dl-k {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.dl-v {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.dl-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #1e293b;
+  white-space: pre-wrap;
+}
+
+.dl-desc.is-empty {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.dl-affair-card-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.62rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dl-affair-card-btn:hover {
+  border-color: var(--primary-color, #005792);
+  background: #f8fbff;
+}
+
+.dl-affair-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dl-affair-copy strong {
+  font-size: 0.84rem;
+  color: var(--primary-color, #005792);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-affair-copy span {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.dl-affair-arrow {
+  font-size: 1.15rem;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.dl-detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.dl-delete-confirm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.dl-btn-primary,
+.dl-btn-danger,
+.dl-btn-danger-outline,
+.dl-btn-cancel {
+  width: 100%;
+  padding: 0.62rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.dl-btn-primary {
+  background: var(--primary-color, #005792);
+  color: #ffffff;
+}
+
+.dl-btn-primary.is-reopen {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.dl-btn-danger-outline {
+  background: #ffffff;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.dl-btn-danger-outline:hover {
+  background: #fef2f2;
+}
+
+.dl-btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.dl-btn-cancel {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #e2e8f0;
+}
+
+.dl-btn-primary:disabled,
+.dl-btn-danger:disabled,
+.dl-btn-danger-outline:disabled,
+.dl-btn-cancel:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>

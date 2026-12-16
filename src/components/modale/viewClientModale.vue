@@ -22,7 +22,7 @@
                 </div>
                 <div class="info-item">
                   <span class="info-label">Statut</span>
-                  <span class="info-value badge" :class="client.statut.toLowerCase()">{{ statutLabels[client.statut] || client.statut }}</span>
+                  <span class="info-value badge" :class="(client.statut || '').toLowerCase()">{{ statutLabels[client.statut] || client.statut || '—' }}</span>
                 </div>
                 <div class="info-item">
                   <span class="info-label">Créé le</span>

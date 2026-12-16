@@ -23,21 +23,21 @@
           :isSaving="dashboardStore.isSavingDeadline"
           @add-deadline="openCreateDeadline"
           @open-affair="openDossierDetail"
+          @open-client="openClientDetail"
           @navigate="navigateTo"
           @toggle-deadline="handleToggleDeadline"
           @delete-deadline="handleDeleteDeadline"
         />
       </div>
 
-      <!-- 4. Analytique swipeable 100 % Workspace (sans archivés) -->
+      <!-- 4. Analytique swipeable -->
       <DashboardAnalyticsCharts
-        :totalDossiers="workspaceTotalDossiers"
-        :completedDossiers="workspaceCompletedDossiers"
-        :completedPercentage="workspaceCompletedPercentage"
-        :waitingDossiers="workspaceWaitingDossiers"
-        :activeDossiers="workspaceActiveDossiers"
-        :workspaceDocumentsCount="workspaceDocuments.length"
-        :monthlyActivity="workspaceMonthlyActivity"
+        :totalDossiers="chartTotalDossiers"
+        :completedDossiers="chartCompletedDossiers"
+        :completedPercentage="chartCompletedPercentage"
+        :archivedDossiers="chartArchivedDossiers"
+        :activeDossiers="chartActiveDossiers"
+        :monthlyActivity="chartMonthlyActivity"
       />
 
       <!-- 5. Dossiers actifs du Workspace -->
@@ -60,6 +60,12 @@
       @close="closeDeadlineModal"
       @save="saveDeadline"
     />
+
+    <viewClientModale
+      :isOpen="isClientViewOpen"
+      :client="selectedClient"
+      @close="isClientViewOpen = false"
+    />
   </section>
 </template>
 
@@ -67,7 +73,15 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../../../stores/authStore';
-import { useDashboardStore, type DashboardDeadline, type DashboardMonthlyPoint, type DashboardRecentDossier, type DeadlinePayload } from '../../../stores/dashboardStore';
+import { useClientStore, type ClientListItem } from '../../../stores/clientStore';
+import {
+  useDashboardStore,
+  type DashboardDeadline,
+  type DashboardMonthlyPoint,
+  type DashboardRecentClient,
+  type DashboardRecentDossier,
+  type DeadlinePayload,
+} from '../../../stores/dashboardStore';
 import { useClientDossierStore } from '../../../stores/dossierStore';
 import {
   buildDocumentVersionLineages,
@@ -81,6 +95,7 @@ import DashboardAnalyticsCharts from './widgets/DashboardAnalyticsCharts.vue';
 import DashboardProgressTable from './widgets/DashboardProgressTable.vue';
 import DashboardDeadlinesCalendar from './widgets/DashboardDeadlinesCalendar.vue';
 import DeadlineModal from './widgets/DeadlineModal.vue';
+import viewClientModale from '../../modale/viewClientModale.vue';
 
 const MONTH_SHORT_FR = [
   'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
@@ -89,6 +104,7 @@ const MONTH_SHORT_FR = [
 
 const router = useRouter();
 const authStore = useAuthStore();
+const clientStore = useClientStore();
 const dashboardStore = useDashboardStore();
 const dossierStore = useClientDossierStore();
 const documentStore = useDocumentStore();
@@ -103,6 +119,8 @@ const { headerState } = useConfigureMobileHeader(() => ({
 const isDeadlineModalOpen = ref(false);
 const modalInitialDate = ref(new Date().toISOString().slice(0, 10));
 const deadlinesSectionRef = ref<HTMLElement | null>(null);
+const isClientViewOpen = ref(false);
+const selectedClient = ref<ClientListItem | DashboardRecentClient | null>(null);
 
 const workspaceDossiers = computed(() =>
   dossierStore.allDossiers.filter((d) => !d.is_archived && !d.is_deleted)
@@ -152,15 +170,6 @@ const workspaceCompletedDossiers = computed(
     ).length
 );
 
-const workspaceWaitingDossiers = computed(
-  () =>
-    workspaceDossiers.value.filter(
-      (d) =>
-        (d.statut === 'EN_ATTENTE' || d.statut === 'BLOQUE') &&
-        (d.progression ?? 0) < 100
-    ).length
-);
-
 const workspaceActiveDossiers = computed(
   () =>
     workspaceDossiers.value.filter(
@@ -179,6 +188,30 @@ const workspaceCompletedPercentage = computed(() => {
   if (total === 0) return 0;
   return Math.round((workspaceCompletedDossiers.value / total) * 100);
 });
+
+const hasRemoteStats = computed(() => dashboardStore.stats.total_dossiers > 0);
+
+const chartTotalDossiers = computed(() =>
+  hasRemoteStats.value ? dashboardStore.stats.total_dossiers : workspaceTotalDossiers.value
+);
+
+const chartCompletedDossiers = computed(() =>
+  hasRemoteStats.value ? dashboardStore.stats.completed_dossiers : workspaceCompletedDossiers.value
+);
+
+const chartCompletedPercentage = computed(() =>
+  hasRemoteStats.value
+    ? dashboardStore.stats.completed_percentage
+    : workspaceCompletedPercentage.value
+);
+
+const chartArchivedDossiers = computed(() =>
+  hasRemoteStats.value ? dashboardStore.stats.archived_dossiers : 0
+);
+
+const chartActiveDossiers = computed(() =>
+  hasRemoteStats.value ? dashboardStore.stats.active_dossiers : workspaceActiveDossiers.value
+);
 
 const workspaceMonthlyActivity = computed<DashboardMonthlyPoint[]>(() => {
   const now = new Date();
@@ -217,6 +250,12 @@ const workspaceMonthlyActivity = computed<DashboardMonthlyPoint[]>(() => {
 
   return buckets;
 });
+
+const chartMonthlyActivity = computed<DashboardMonthlyPoint[]>(() =>
+  dashboardStore.stats.monthly_activity.length > 0
+    ? dashboardStore.stats.monthly_activity
+    : workspaceMonthlyActivity.value
+);
 
 const workspaceProgressRows = computed<DashboardRecentDossier[]>(() => {
   return [...workspaceDossiers.value]
@@ -274,6 +313,27 @@ function navigateTo(path: string) {
 
 function openDossierDetail(id: string) {
   void router.push(`/dashboard/affairs/${id}`);
+}
+
+async function openClientDetail(recentClient: DashboardRecentClient) {
+  const targetId = String(recentClient.id);
+  const localMatch =
+    clientStore.clients.find((c) => String(c.id) === targetId) ??
+    clientStore.archivedClients.find((c) => String(c.id) === targetId);
+
+  selectedClient.value = localMatch || recentClient;
+  isClientViewOpen.value = true;
+
+  if (isOnline.value) {
+    const fullClient = await clientStore.fetchClientById(recentClient.id);
+    if (
+      fullClient &&
+      isClientViewOpen.value &&
+      String(selectedClient.value?.id) === targetId
+    ) {
+      selectedClient.value = fullClient;
+    }
+  }
 }
 
 function scrollToDeadlines() {

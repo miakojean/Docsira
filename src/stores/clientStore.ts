@@ -325,6 +325,28 @@ export const useClientStore = defineStore("client", () => {
     }
   }
 
+  function findCachedClientById(id: string): ClientListItem | null {
+    const targetId = String(id);
+    return (
+      clients.value.find((c) => String(c.id) === targetId) ??
+      archivedClients.value.find((c) => String(c.id) === targetId) ??
+      null
+    );
+  }
+
+  async function fetchClientById(id: string): Promise<ClientListItem | null> {
+    try {
+      const response = await api(`/Client/${id}/`, "GET");
+      if (response.ok) {
+        return (await response.json()) as ClientListItem;
+      }
+      return findCachedClientById(id);
+    } catch (error) {
+      console.error(error);
+      return findCachedClientById(id);
+    }
+  }
+
   return {
     clients,
     trashClients,
@@ -335,6 +357,7 @@ export const useClientStore = defineStore("client", () => {
     fetchClients,
     fetchArchivedClients,
     fetchTrashClients,
+    fetchClientById,
     archiveClient,
     restoreArchivedClient,
     addClient,

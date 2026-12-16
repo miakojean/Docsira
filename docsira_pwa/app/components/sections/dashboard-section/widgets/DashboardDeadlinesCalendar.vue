@@ -187,15 +187,22 @@
 
       <ul v-else class="clients-list">
         <li v-for="(client, idx) in recentClients" :key="client.id" class="client-item">
-          <div class="client-avatar" :style="{ background: AVATAR_COLORS[idx % AVATAR_COLORS.length] }">
-            {{ clientInitials(client.nom_complet) }}
-          </div>
-          <div class="client-copy">
-            <span class="client-name">{{ client.nom_complet }}</span>
-            <span class="client-sub">
-              {{ client.type_client === 'PERSONNE_MORALE' ? 'Personne morale' : 'Personne physique' }} · {{ client.reference_client }}
-            </span>
-          </div>
+          <button
+            type="button"
+            class="client-item-btn"
+            @click="emit('open-client', client)"
+          >
+            <div class="client-avatar" :style="{ background: AVATAR_COLORS[idx % AVATAR_COLORS.length] }">
+              {{ clientInitials(client.nom_complet) }}
+            </div>
+            <div class="client-copy">
+              <span class="client-name">{{ client.nom_complet }}</span>
+              <span class="client-sub">
+                {{ client.type_client === 'PERSONNE_MORALE' ? 'Personne morale' : 'Personne physique' }} · {{ client.reference_client }}
+              </span>
+            </div>
+            <span class="client-chevron" aria-hidden="true">›</span>
+          </button>
         </li>
       </ul>
     </div>
@@ -337,6 +344,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'add-deadline', dateIso: string): void;
   (e: 'open-affair', affairId: string): void;
+  (e: 'open-client', client: DashboardRecentClient): void;
   (e: 'navigate', path: string): void;
   (e: 'toggle-deadline', deadline: DashboardDeadline): void;
   (e: 'delete-deadline', deadline: DashboardDeadline): void;
@@ -1124,10 +1132,26 @@ onUnmounted(() => {
 }
 
 .client-item {
+  list-style: none;
+}
+
+.client-item-btn {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.32rem 0.25rem;
+  padding: 0.42rem 0.45rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.client-item-btn:hover,
+.client-item-btn:active {
+  background: #f1f5f9;
 }
 
 .client-avatar {
@@ -1144,9 +1168,17 @@ onUnmounted(() => {
 }
 
 .client-copy {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.client-chevron {
+  font-size: 1.05rem;
+  line-height: 1;
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
 .client-name {

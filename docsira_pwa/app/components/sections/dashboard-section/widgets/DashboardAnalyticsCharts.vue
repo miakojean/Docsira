@@ -2,13 +2,13 @@
   <section class="charts-grid">
     <!-- Carousel horizontal swipeable sur mobile -->
     <div ref="trackRef" class="charts-carousel" @scroll.passive="onCarouselScroll">
-      <!-- Graphique 1 : Donut Répartition du Workspace (strictement non archivé) -->
+      <!-- Graphique 1 : Donut Dossiers terminés / En cours / Archivés -->
       <article class="chart-card">
       <header class="card-head">
         <div>
-          <h4 class="card-title">Répartition du Workspace</h4>
+          <h4 class="card-title">Dossiers terminés & archivés</h4>
           <span class="card-sub">
-            {{ totalDossiers }} dossier{{ totalDossiers > 1 ? 's' : '' }} actif{{ totalDossiers > 1 ? 's' : '' }} · {{ workspaceDocumentsCount }} document{{ workspaceDocumentsCount > 1 ? 's' : '' }}
+            Répartition sur {{ totalDossiers }} dossier{{ totalDossiers > 1 ? 's' : '' }}
           </span>
         </div>
       </header>
@@ -47,17 +47,18 @@
       </div>
     </article>
 
-    <!-- Graphique 2 : Activité mensuelle du Workspace (Créés, Terminés) -->
+    <!-- Graphique 2 : Évolution mensuelle (Créés, Terminés, Archivés) -->
     <article class="chart-card">
       <header class="card-head">
         <div>
-          <h4 class="card-title">Activité Workspace (6 mois)</h4>
-          <span class="card-sub">Dossiers actifs créés et terminés par mois</span>
+          <h4 class="card-title">Évolution sur 6 mois</h4>
+          <span class="card-sub">Créés, terminés et archivés par mois</span>
         </div>
 
         <div class="bars-legend">
           <span class="bar-leg-item"><i class="legend-dot" style="background: #005792"></i>Créés</span>
           <span class="bar-leg-item"><i class="legend-dot" style="background: #10b981"></i>Terminés</span>
+          <span class="bar-leg-item"><i class="legend-dot" style="background: #7c3aed"></i>Archivés</span>
         </div>
       </header>
 
@@ -73,7 +74,7 @@
             v-for="point in monthlySeries"
             :key="point.key"
             class="month-col"
-            :title="`${point.label} : ${point.created} créé(s), ${point.completed} terminé(s)`"
+            :title="`${point.label} : ${point.created} créé(s), ${point.completed} terminé(s), ${point.archived} archivé(s)`"
           >
             <div class="bars-pair">
               <span
@@ -83,6 +84,10 @@
               <span
                 class="bar-col bar-completed"
                 :style="{ height: `${barHeight(point.completed)}%` }"
+              ></span>
+              <span
+                class="bar-col bar-archived"
+                :style="{ height: `${barHeight(point.archived)}%` }"
               ></span>
             </div>
             <span class="month-label">{{ point.label }}</span>
@@ -139,18 +144,16 @@ const props = withDefaults(
     totalDossiers?: number;
     completedDossiers?: number;
     completedPercentage?: number;
-    waitingDossiers?: number;
+    archivedDossiers?: number;
     activeDossiers?: number;
-    workspaceDocumentsCount?: number;
     monthlyActivity?: DashboardMonthlyPoint[];
   }>(),
   {
     totalDossiers: 0,
     completedDossiers: 0,
     completedPercentage: 0,
-    waitingDossiers: 0,
+    archivedDossiers: 0,
     activeDossiers: 0,
-    workspaceDocumentsCount: 0,
     monthlyActivity: () => [],
   },
 );
@@ -161,12 +164,12 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const donutSegments = computed(() => {
   const total = Math.max(
     0,
-    props.completedDossiers + props.activeDossiers + props.waitingDossiers,
+    props.completedDossiers + props.activeDossiers + props.archivedDossiers,
   );
   const items = [
     { key: 'completed', label: 'Terminés', count: props.completedDossiers, color: '#10b981' },
     { key: 'active', label: 'En cours', count: props.activeDossiers, color: '#005792' },
-    { key: 'waiting', label: 'En attente / Bloqués', count: props.waitingDossiers, color: '#f59e0b' },
+    { key: 'archived', label: 'Archivés', count: props.archivedDossiers, color: '#7c3aed' },
   ];
 
   let accOffset = 0;
@@ -201,7 +204,7 @@ const monthlySeries = computed(() => {
 const maxBarValue = computed(() => {
   let maxVal = 1;
   for (const p of monthlySeries.value) {
-    maxVal = Math.max(maxVal, p.created, p.completed);
+    maxVal = Math.max(maxVal, p.created, p.completed, p.archived);
   }
   return maxVal;
 });
@@ -471,6 +474,10 @@ function barHeight(val: number): number {
 
 .bar-completed {
   background: #10b981;
+}
+
+.bar-archived {
+  background: #7c3aed;
 }
 
 .month-label {
