@@ -910,6 +910,110 @@ class DashboardApiTests(APITestCase):
         self.assertEqual(self.client.delete(detail_url).status_code, 204)
         self.assertEqual(DashboardDeadline.objects.count(), 0)
 
+    def test_deadlines_create_and_delete_restricted_to_owner_and_admin(self):
+        editor_user = CustomUser.objects.create_user(
+            username="dash-editor",
+            email="dash-editor@example.com",
+            password="pw",
+            account_type="collaborator",
+        )
+        Collaborator.objects.create(
+            main_account=self.firm_a,
+            user=editor_user,
+            role="editor",
+        )
+        admin_user = CustomUser.objects.create_user(
+            username="dash-admin",
+            email="dash-admin@example.com",
+            password="pw",
+            account_type="collaborator",
+        )
+        Collaborator.objects.create(
+            main_account=self.firm_a,
+            user=admin_user,
+            role="admin",
+        )
+
+        url = reverse("dashboard-deadlines")
+
+        # Propriétaire : création + suppression OK
+        self.client.force_authenticate(user=self.firm_a)
+        owner_create = self.client.post(
+            url,
+            {"title": "Audience propriétaire", "due_date": "2026-12-21"},
+            format="json",
+        )
+        self.assertEqual(owner_create.status_code, 201)
+        owner_detail = reverse(
+            "dashboard-deadline-detail",
+            kwargs={"deadline_id": owner_create.data["id"]},
+        )
+        self.assertEqual(self.client.delete(owner_detail).status_code, 204)
+
+        # Administrateur : création + édition complète + suppression OK
+        self.client.force_authenticate(user=admin_user)
+        admin_create = self.client.post(
+            url,
+            {"title": "Audience admin", "due_date": "2026-12-22"},
+            format="json",
+        )
+        self.assertEqual(admin_create.status_code, 201)
+        admin_detail = reverse(
+            "dashboard-deadline-detail",
+            kwargs={"deadline_id": admin_create.data["id"]},
+        )
+        self.assertEqual(
+            self.client.patch(
+                admin_detail,
+                {"title": "Audience admin modifiée", "is_completed": True},
+                format="json",
+            ).status_code,
+            200,
+        )
+
+        # Éditeur : lecture OK, mais création/modification/bascule/suppression bloquées (403)
+        self.client.force_authenticate(user=editor_user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                url,
+                {"title": "Refus éditeur", "due_date": "2026-12-23"},
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(admin_detail, {"is_completed": False}, format="json").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(admin_detail, {"title": "Piratage éditeur"}, format="json").status_code,
+            403,
+        )
+        self.assertEqual(self.client.delete(admin_detail).status_code, 403)
+
+        # Lecteur : lecture OK, écriture/suppression bloquées (403)
+        self.client.force_authenticate(user=self.collab_viewer_user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                url,
+                {"title": "Refus lecteur", "due_date": "2026-12-24"},
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(admin_detail, {"is_completed": True}, format="json").status_code,
+            403,
+        )
+        self.assertEqual(self.client.delete(admin_detail).status_code, 403)
+
+        # Nettoyage par admin
+        self.client.force_authenticate(user=admin_user)
+        self.assertEqual(self.client.delete(admin_detail).status_code, 204)
+        self.assertEqual(DashboardDeadline.objects.count(), 0)
+
 
 class ArchiveFoldersApiTests(APITestCase):
     def setUp(self):

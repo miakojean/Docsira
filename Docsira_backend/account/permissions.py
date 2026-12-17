@@ -53,3 +53,16 @@ class IsFirmAdmin(BasePermission):
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_authenticated and is_firm_admin(request.user))
 
+
+class IsFirmAdminOrReadOnly(BasePermission):
+    """Autorise la lecture aux membres du cabinet et limite les écritures au propriétaire et aux administrateurs."""
+
+    message = "Action réservée au propriétaire et aux administrateurs du cabinet."
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        return is_firm_admin(request.user)
+

@@ -68,6 +68,7 @@
         :recentClients="dashboardStore.stats.recent_clients"
         :userName="displayUserName"
         :canEdit="authStore.canEdit"
+        :canManageDeadlines="authStore.isAdmin"
         :isOnline="isOnline"
         :isLoading="dashboardStore.isLoadingDeadlines"
         :isSaving="dashboardStore.isSavingDeadline"
@@ -168,10 +169,12 @@ async function openClientDetail(recentClient: DashboardRecentClient) {
 }
 
 async function handleToggleDeadline(deadline: DashboardDeadline) {
+  if (!authStore.isAdmin) return;
   await dashboardStore.toggleDeadlineComplete(deadline);
 }
 
 async function handleDeleteDeadline(deadline: DashboardDeadline) {
+  if (!authStore.isAdmin) return;
   await dashboardStore.deleteDeadline(deadline.id);
 }
 
@@ -185,6 +188,7 @@ function handleSearchSubmit() {
 }
 
 function openCreateDeadline(dateIso: string) {
+  if (!authStore.isAdmin) return;
   modalInitialDate.value = dateIso;
   dashboardStore.error = null;
   isDeadlineModalOpen.value = true;
@@ -195,6 +199,7 @@ function closeDeadlineModal() {
 }
 
 async function saveDeadline(payload: DeadlinePayload) {
+  if (!authStore.isAdmin) return;
   const saved = await dashboardStore.createDeadline(payload);
   if (saved) {
     closeDeadlineModal();

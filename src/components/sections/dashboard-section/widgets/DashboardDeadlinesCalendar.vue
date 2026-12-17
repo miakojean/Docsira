@@ -106,7 +106,7 @@
             <i
               v-if="cell.hasPending || cell.hasCompleted"
               class="m-dot"
-              :class="{ done: !cell.hasPending }"
+              :class="{ overdue: cell.hasOverdue, done: !cell.hasPending }"
             ></i>
           </button>
         </div>
@@ -121,7 +121,7 @@
         </span>
         <div class="dl-head-actions">
           <button
-            v-if="hasDayFilter && upcomingDeadlines.length > 0"
+            v-if="hasDayFilter && pendingDeadlines.length > 0"
             type="button"
             class="btn-soft-view"
             @click="showAllPlanned = true"
@@ -129,7 +129,7 @@
             Toutes
           </button>
           <button
-            v-if="canEdit"
+            v-if="canManageDeadlines"
             type="button"
             class="btn-add-mini"
             @click="emit('add-deadline', selectedDate)"
@@ -148,7 +148,7 @@
           v-for="item in displayedDeadlines"
           :key="item.id"
           class="deadline-row"
-          :class="{ completed: item.is_completed }"
+          :class="{ completed: item.is_completed, overdue: isOverdue(item) }"
           @click="openDeadlineDetail(item)"
         >
           <div class="deadline-info">
@@ -159,6 +159,7 @@
 
             <div class="dl-meta">
               <span v-if="item.due_time">{{ item.due_time.slice(0, 5) }}</span>
+              <span v-if="isOverdue(item)" class="dl-overdue-badge">En retard</span>
               <span class="dl-prio" :class="`p-${item.priority.toLowerCase()}`">{{ priorityLabel(item.priority) }}</span>
               <button
                 v-if="item.affair_id"
@@ -246,9 +247,9 @@
             <div class="dl-detail-badges">
               <span
                 class="dl-status-pill"
-                :class="selectedDeadline.is_completed ? 'is-done' : 'is-pending'"
+                :class="selectedDeadline.is_completed ? 'is-done' : isOverdue(selectedDeadline) ? 'is-overdue' : 'is-pending'"
               >
-                {{ selectedDeadline.is_completed ? 'Terminée' : 'À faire' }}
+                {{ selectedDeadline.is_completed ? 'Terminée' : isOverdue(selectedDeadline) ? 'En retard' : 'À faire' }}
               </span>
               <span class="dl-prio" :class="`p-${selectedDeadline.priority.toLowerCase()}`">
                 Priorité {{ priorityLabel(selectedDeadline.priority) }}
@@ -289,7 +290,7 @@
               </div>
             </div>
 
-            <div v-if="canEdit" class="dl-detail-actions">
+            <div v-if="canManageDeadlines" class="dl-detail-actions">
               <button
                 type="button"
                 class="dl-btn-primary"
@@ -357,6 +358,7 @@ const props = withDefaults(
     recentClients?: DashboardRecentClient[];
     userName?: string;
     canEdit?: boolean;
+    canManageDeadlines?: boolean;
     isOnline?: boolean;
     isLoading?: boolean;
     isSaving?: boolean;
@@ -365,6 +367,7 @@ const props = withDefaults(
     recentClients: () => [],
     userName: '',
     canEdit: true,
+    canManageDeadlines: false,
     isOnline: true,
     isLoading: false,
     isSaving: false,
@@ -393,14 +396,28 @@ function parseIso(iso: string): Date {
 }
 
 const now = new Date();
-const todayIso = toIsoDate(now);
-const selectedDate = ref<string>(todayIso);
+const nowTimestamp = ref(Date.now());
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+const todayIso = computed(() => toIsoDate(new Date(nowTimestamp.value)));
+const selectedDate = ref<string>(todayIso.value);
 const viewYear = ref<number>(now.getFullYear());
 const viewMonth = ref<number>(now.getMonth());
 const isPickerOpen = ref(false);
 const showAllPlanned = ref(true);
 const selectedDeadlineId = ref<string | null>(null);
 const isConfirmingDelete = ref(false);
+
+function isOverdue(item: DashboardDeadline): boolean {
+  if (item.is_completed) return false;
+  if (item.due_date < todayIso.value) return true;
+  if (item.due_date === todayIso.value && item.due_time) {
+    const [y, m, d] = item.due_date.split('-').map(Number);
+    const [hh, mm, ss = 0] = item.due_time.split(':').map(Number);
+    const dueDt = new Date(y || 1970, (m || 1) - 1, d || 1, hh || 0, mm || 0, ss || 0);
+    return dueDt.getTime() < nowTimestamp.value;
+  }
+  return false;
+}
 
 const selectedDeadline = computed<DashboardDeadline | null>(() => {
   if (!selectedDeadlineId.value) return null;
@@ -424,11 +441,15 @@ const userInitials = computed(() => {
 });
 
 const deadlinesMap = computed(() => {
-  const map = new Map<string, { pending: number; completed: number }>();
+  const map = new Map<string, { pending: number; overdue: number; completed: number }>();
   for (const dl of props.deadlines) {
-    const entry = map.get(dl.due_date) || { pending: 0, completed: 0 };
-    if (dl.is_completed) entry.completed += 1;
-    else entry.pending += 1;
+    const entry = map.get(dl.due_date) || { pending: 0, overdue: 0, completed: 0 };
+    if (dl.is_completed) {
+      entry.completed += 1;
+    } else {
+      entry.pending += 1;
+      if (isOverdue(dl)) entry.overdue += 1;
+    }
     map.set(dl.due_date, entry);
   }
   return map;
@@ -464,6 +485,7 @@ const monthCells = computed(() => {
       iso,
       day,
       hasPending: Boolean(info && info.pending > 0),
+      hasOverdue: Boolean(info && info.overdue > 0),
       hasCompleted: Boolean(info && info.completed > 0),
     };
   });
@@ -473,8 +495,8 @@ const selectedDayDeadlines = computed(() =>
   props.deadlines.filter((d) => d.due_date === selectedDate.value),
 );
 
-const upcomingDeadlines = computed(() =>
-  props.deadlines.filter((d) => !d.is_completed && d.due_date >= todayIso),
+const pendingDeadlines = computed(() =>
+  props.deadlines.filter((d) => !d.is_completed),
 );
 
 const hasDayFilter = computed(
@@ -483,7 +505,7 @@ const hasDayFilter = computed(
 
 const displayedDeadlines = computed(() => {
   if (hasDayFilter.value) return selectedDayDeadlines.value;
-  if (upcomingDeadlines.value.length > 0) return upcomingDeadlines.value;
+  if (pendingDeadlines.value.length > 0) return pendingDeadlines.value;
   return props.deadlines;
 });
 
@@ -494,9 +516,10 @@ function selectDay(iso: string) {
 
 function goToday() {
   const t = new Date();
+  nowTimestamp.value = t.getTime();
   viewYear.value = t.getFullYear();
   viewMonth.value = t.getMonth();
-  selectedDate.value = todayIso;
+  selectedDate.value = todayIso.value;
   showAllPlanned.value = true;
 }
 
@@ -589,11 +612,15 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  clockTimer = setInterval(() => {
+    nowTimestamp.value = Date.now();
+  }, 60_000);
   window.addEventListener('click', closePicker);
   window.addEventListener('keydown', onKeydown);
 });
 
 onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer);
   window.removeEventListener('click', closePicker);
   window.removeEventListener('keydown', onKeydown);
 });
@@ -902,12 +929,20 @@ onUnmounted(() => {
   background: #f59e0b;
 }
 
+.m-dot.overdue {
+  background: #dc2626;
+}
+
 .m-dot.done {
   background: #10b981;
 }
 
 .m-day.selected .m-dot {
   background: #ffffff;
+}
+
+.m-day.selected .m-dot.overdue {
+  background: #fecaca;
 }
 
 .deadlines-block,
@@ -1007,6 +1042,21 @@ onUnmounted(() => {
   color: #94a3b8;
 }
 
+.deadline-row.overdue {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.deadline-row.overdue:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+.deadline-row.overdue .dl-date-tag {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
 .deadline-info {
   flex: 1;
   min-width: 0;
@@ -1048,6 +1098,14 @@ onUnmounted(() => {
   gap: 0.35rem;
   font-size: 0.68rem;
   color: #64748b;
+}
+
+.dl-overdue-badge {
+  padding: 0.05rem 0.42rem;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 700;
 }
 
 .dl-prio {
@@ -1259,6 +1317,11 @@ onUnmounted(() => {
 .dl-status-pill.is-done {
   background: #dcfce7;
   color: #166534;
+}
+
+.dl-status-pill.is-overdue {
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .dl-detail-card {

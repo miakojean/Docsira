@@ -39,7 +39,7 @@ from .models import (
 )
 from Client.models import Client
 from account.models import Collaborator, CustomUser
-from account.permissions import IsFirmEditorOrReadOnly, is_firm_admin
+from account.permissions import IsFirmAdminOrReadOnly, IsFirmEditorOrReadOnly, is_firm_admin
 from sira.models import SiraFolderHistory
 
 
@@ -1559,7 +1559,7 @@ class DashboardStatsView(BaseFirmView):
 class DashboardDeadlineListView(BaseFirmView):
     """Liste et crée les deadlines du calendrier du tableau de bord."""
 
-    permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
+    permission_classes = [IsAuthenticated, IsFirmAdminOrReadOnly]
 
     def get(self, request):
         firm = self.get_firm(request.user)
@@ -1598,7 +1598,7 @@ class DashboardDeadlineListView(BaseFirmView):
 class DashboardDeadlineDetailView(BaseFirmView):
     """Met à jour ou supprime une deadline du tableau de bord."""
 
-    permission_classes = [IsAuthenticated, IsFirmEditorOrReadOnly]
+    permission_classes = [IsAuthenticated, IsFirmAdminOrReadOnly]
 
     def _get_deadline(self, firm, deadline_id):
         return (
