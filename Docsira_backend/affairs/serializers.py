@@ -22,6 +22,22 @@ from account.permissions import get_user_firm
 from account.serializers import CustomUserSerializer, CollaboratorSerializer
 from Client.serializers import ClientSerializer
 
+def _validate_uploaded_document_file(value):
+    if value:
+        if value.size == 0:
+            raise serializers.ValidationError("Le fichier est vide.")
+        if value.size > MAX_DOCUMENT_SIZE_BYTES:
+            raise serializers.ValidationError(
+                "Le fichier dépasse la taille maximale autorisée (25 Mo)."
+            )
+        ext = os.path.splitext(value.name)[1].lower()
+        if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
+            raise serializers.ValidationError(
+                "Format de fichier non autorisé. Seuls les documents PDF (.pdf), Word (.doc, .docx) et images (.png, .jpg, .jpeg, .webp, .gif) sont acceptés."
+            )
+    return value
+
+
 class AffairSerializer(serializers.ModelSerializer):
     # 1. ÉCRITURE : Champs virtuels pour intercepter les UUID envoyés via le POST[cite: 1, 3]
     client_id = serializers.PrimaryKeyRelatedField(
@@ -30,6 +46,10 @@ class AffairSerializer(serializers.ModelSerializer):
     collaborator_id = serializers.PrimaryKeyRelatedField(
         queryset=Collaborator.objects.all(), source='collaborator', write_only=True,
         required=False, allow_null=True
+    )
+    initial_document = serializers.FileField(write_only=True, required=False, allow_null=True)
+    initial_document_title = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=200
     )
 
     # 2. LECTURE : Champs imbriqués pour l'affichage Frontend[cite: 3]
@@ -117,6 +137,21 @@ class AffairSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     'collaborator_id': "Ce collaborateur n'appartient pas à votre cabinet."
                 })
+
+        if self.instance is None:
+            if not data.get('client'):
+                raise serializers.ValidationError({
+                    'client_id': "Un client est obligatoire pour créer un dossier."
+                })
+            initial_document = data.get('initial_document')
+            if not initial_document:
+                raise serializers.ValidationError({
+                    'initial_document': "La fiche de renseignement (document de départ) est obligatoire pour créer un dossier."
+                })
+            try:
+                _validate_uploaded_document_file(initial_document)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({'initial_document': exc.detail})
 
         return super().validate(data)
 
@@ -235,19 +270,7 @@ class DocumentSerializer(serializers.ModelSerializer):
         return None
 
     def validate_file(self, value):
-        if value:
-            if value.size == 0:
-                raise serializers.ValidationError("Le fichier est vide.")
-            if value.size > MAX_DOCUMENT_SIZE_BYTES:
-                raise serializers.ValidationError(
-                    "Le fichier dépasse la taille maximale autorisée (25 Mo)."
-                )
-            ext = os.path.splitext(value.name)[1].lower()
-            if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
-                raise serializers.ValidationError(
-                    "Format de fichier non autorisé. Seuls les documents PDF (.pdf), Word (.doc, .docx) et images (.png, .jpg, .jpeg, .webp, .gif) sont acceptés."
-                )
-        return value
+        return _validate_uploaded_document_file(value)
 
     def get_file_name(self, obj):
         return os.path.basename(obj.file.name) if obj.file else ''

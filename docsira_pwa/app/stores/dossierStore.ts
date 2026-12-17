@@ -69,6 +69,8 @@ export interface DossierPayload {
   title: string;
   client_id: string;
   type_affair?: string;
+  initial_document: File;
+  initial_document_title?: string;
 }
 
 export interface ArchiveFolder {
@@ -378,10 +380,17 @@ export const useClientDossierStore = defineStore("clientDossier", () => {
     errorMessage.value = "";
     fieldErrors.value = {};
     try {
-      const response = await api("/affairs/", "POST", {
-        type_affair: "AUTRE",
-        ...payload,
-      });
+      const formData = new FormData();
+      formData.append("title", payload.title);
+      formData.append("client_id", payload.client_id);
+      formData.append("type_affair", payload.type_affair || "AUTRE");
+      formData.append("initial_document", payload.initial_document);
+      formData.append(
+        "initial_document_title",
+        (payload.initial_document_title || "").trim() || "Fiche de renseignement"
+      );
+
+      const response = await api("/affairs/", "POST", formData);
       const data = await response.json().catch(() => null);
       if (!response.ok) {
         for (const [key, value] of Object.entries(data ?? {})) {

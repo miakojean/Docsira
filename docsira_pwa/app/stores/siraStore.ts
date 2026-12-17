@@ -64,6 +64,14 @@ export const SIRA_STEPS: SiraStep[] = [
 
 export function getSiraCategoryMeta(category?: SiraCategory | string | null) {
   switch (category) {
+    case 'FICHE_RENSEIGNEMENT':
+      return {
+        label: 'Fiche de renseignement',
+        threshold: 10,
+        color: '#005792',
+        bg: '#e0f2fe',
+        border: '#bae6fd',
+      };
     case 'IDENTIFICATION':
       return {
         label: 'Identification',

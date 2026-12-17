@@ -4,6 +4,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 class SiraCategory(models.TextChoices):
+    FICHE_RENSEIGNEMENT = 'FICHE_RENSEIGNEMENT', _('Fiche de renseignement (10%)')
     IDENTIFICATION = 'IDENTIFICATION', _('Identification (45%)')
     CONSTITUTION = 'CONSTITUTION', _('Constitution (60%)')
     PROCEDURES = 'PROCEDURES', _('Procédures (75%)')
@@ -13,6 +14,7 @@ class SiraCategory(models.TextChoices):
 class SiraProgressRules:
     """Règles métier fixes pour les pourcentages SIRA"""
     THRESHOLDS = {
+        'FICHE_RENSEIGNEMENT': 10,
         'IDENTIFICATION': 45,
         'CONSTITUTION': 60,
         'PROCEDURES': 75,

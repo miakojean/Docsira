@@ -11,6 +11,7 @@ from rest_framework.test import APITestCase
 
 from Client.models import Client as ClientModel
 from account.models import Collaborator, CustomUser
+from sira.models import SiraCategory, SiraFolderHistory
 from .models import Affair, AffairComment, ArchiveFolder, DashboardDeadline, Document
 
 
@@ -1122,3 +1123,128 @@ class ArchiveFoldersApiTests(APITestCase):
         unarch_resp = self.client.delete(reverse("affair-archive", kwargs={"affair_id": self.affair_1.id}))
         self.assertEqual(unarch_resp.status_code, 200)
         self.assertFalse(ArchiveFolder.objects.filter(id=folder_id).exists())
+
+
+class AffairInitialDocumentTests(APITestCase):
+    def setUp(self):
+        self.media_directory = tempfile.TemporaryDirectory()
+        media_settings = override_settings(MEDIA_ROOT=self.media_directory.name)
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+        self.addCleanup(self.media_directory.cleanup)
+
+        self.firm = CustomUser.objects.create_user(username="init-doc-firm", password="pw")
+        self.client_record = ClientModel.objects.create(
+            type_client="PERSONNE_PHYSIQUE",
+            nom="Bamba",
+            prenoms="Awa",
+            telephone_1="0701020309",
+            charge_de_clientele=self.firm,
+        )
+
+    def test_create_dossier_requires_client_and_initial_document(self):
+        self.client.force_authenticate(user=self.firm)
+        url = reverse("affair-list")
+
+        # Sans client_id -> 400
+        no_client = self.client.post(
+            url,
+            {
+                "title": "Dossier sans client",
+                "type_affair": "CONSTITUTION",
+                "initial_document": SimpleUploadedFile("fiche.pdf", b"%PDF-1.4 ok", content_type="application/pdf"),
+            },
+            format="multipart",
+        )
+        self.assertEqual(no_client.status_code, 400)
+        self.assertIn("client_id", no_client.data)
+        self.assertEqual(Affair.objects.count(), 0)
+
+        # Sans document de départ -> 400
+        no_doc = self.client.post(
+            url,
+            {
+                "title": "Dossier sans fiche",
+                "type_affair": "CONSTITUTION",
+                "client_id": str(self.client_record.pk),
+            },
+            format="multipart",
+        )
+        self.assertEqual(no_doc.status_code, 400)
+        self.assertIn("initial_document", no_doc.data)
+        self.assertEqual(Affair.objects.count(), 0)
+
+        # Extension interdite -> 400
+        bad_ext = self.client.post(
+            url,
+            {
+                "title": "Dossier mauvais format",
+                "type_affair": "CONSTITUTION",
+                "client_id": str(self.client_record.pk),
+                "initial_document": SimpleUploadedFile("virus.exe", b"MZ", content_type="application/octet-stream"),
+            },
+            format="multipart",
+        )
+        self.assertEqual(bad_ext.status_code, 400)
+        self.assertIn("initial_document", bad_ext.data)
+        self.assertEqual(Affair.objects.count(), 0)
+
+    def test_create_dossier_with_initial_document_sets_10_percent_and_progresses(self):
+        self.client.force_authenticate(user=self.firm)
+        url = reverse("affair-list")
+
+        # Sans titre explicite -> défaut "Fiche de renseignement", progression 10%
+        resp = self.client.post(
+            url,
+            {
+                "title": "Dossier SARL Awa",
+                "type_affair": "CONSTITUTION",
+                "client_id": str(self.client_record.pk),
+                "initial_document": SimpleUploadedFile("fiche.pdf", b"%PDF-1.4 init", content_type="application/pdf"),
+            },
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["progression"], 10)
+        self.assertEqual(resp.data["documents_count"], 1)
+
+        affair = Affair.objects.get(pk=resp.data["id"])
+        doc = Document.objects.get(affair=affair)
+        self.assertEqual(doc.title, "Fiche de renseignement")
+        self.assertEqual(doc.category, SiraCategory.FICHE_RENSEIGNEMENT)
+        self.assertEqual(doc.relation, Document.Relation.INITIAL)
+
+        history = SiraFolderHistory.objects.filter(affair_id=affair.id)
+        self.assertEqual(history.count(), 1)
+        self.assertEqual(history.first().action_type, "CREATION_DOSSIER")
+        self.assertEqual(history.first().new_progression, 10)
+
+        # Ajout d'un document IDENTIFICATION -> passe à 45%
+        up_resp = self.client.post(
+            reverse("affair-documents", kwargs={"affair_id": affair.id}),
+            {
+                "files": [SimpleUploadedFile("cni.pdf", b"%PDF-1.4 cni", content_type="application/pdf")],
+                "category": SiraCategory.IDENTIFICATION,
+            },
+            format="multipart",
+        )
+        self.assertEqual(up_resp.status_code, 201)
+        affair.refresh_from_db()
+        self.assertEqual(affair.progression, 45)
+
+        # Avec titre personnalisé -> sauvegarde le titre fourni et garde 10%
+        custom_resp = self.client.post(
+            url,
+            {
+                "title": "Dossier personnalisé",
+                "type_affair": "CONTRAT",
+                "client_id": str(self.client_record.pk),
+                "initial_document": SimpleUploadedFile("fiche2.pdf", b"%PDF-1.4 custom", content_type="application/pdf"),
+                "initial_document_title": "Fiche client VIP",
+            },
+            format="multipart",
+        )
+        self.assertEqual(custom_resp.status_code, 201)
+        self.assertEqual(custom_resp.data["progression"], 10)
+        doc2 = Document.objects.get(affair_id=custom_resp.data["id"])
+        self.assertEqual(doc2.title, "Fiche client VIP")

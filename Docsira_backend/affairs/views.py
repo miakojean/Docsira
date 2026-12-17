@@ -40,7 +40,7 @@ from .models import (
 from Client.models import Client
 from account.models import Collaborator, CustomUser
 from account.permissions import IsFirmAdminOrReadOnly, IsFirmEditorOrReadOnly, is_firm_admin
-from sira.models import SiraFolderHistory
+from sira.models import SiraCategory, SiraFolderHistory
 
 
 DOCUMENT_MIME_TYPES = {
@@ -114,19 +114,45 @@ class AffairView(BaseFirmView):
             save_kwargs = {'firm': firm, 'created_by': request.user}
             if hasattr(request.user, 'collaborator_profile') and not serializer.validated_data.get('collaborator'):
                 save_kwargs['collaborator'] = request.user.collaborator_profile
-            affair = serializer.save(**save_kwargs)
 
-            author_name = get_user_display_name(request.user)
-            SiraFolderHistory.objects.create(
-                affair_id=affair.id,
-                previous_progression=0,
-                new_progression=affair.progression,
-                action_type="CREATION_DOSSIER",
-                document_title=affair.title,
-                author=author_name,
-                details=f"Création du dossier '{affair.title}' par {author_name}."
+            with transaction.atomic():
+                initial_doc_file = serializer.validated_data.pop('initial_document', None)
+                raw_doc_title = serializer.validated_data.pop('initial_document_title', '')
+                initial_doc_title = (raw_doc_title or '').strip() or 'Fiche de renseignement'
+
+                affair = serializer.save(**save_kwargs)
+
+                if initial_doc_file is not None:
+                    initial_doc = Document(
+                        affair=affair,
+                        title=initial_doc_title,
+                        file=initial_doc_file,
+                        category=SiraCategory.FICHE_RENSEIGNEMENT,
+                        relation=Document.Relation.INITIAL,
+                        uploaded_by=request.user,
+                    )
+                    initial_doc._actor = request.user
+                    initial_doc._log_history = False
+                    initial_doc.save()
+
+                author_name = get_user_display_name(request.user)
+                SiraFolderHistory.objects.create(
+                    affair_id=affair.id,
+                    previous_progression=0,
+                    new_progression=affair.progression,
+                    action_type="CREATION_DOSSIER",
+                    document_title=initial_doc_title,
+                    category=SiraCategory.FICHE_RENSEIGNEMENT,
+                    author=author_name,
+                    details=(
+                        f"Création du dossier '{affair.title}' par {author_name} "
+                        f"avec le document de départ '{initial_doc_title}'."
+                    ),
+                )
+            return Response(
+                AffairSerializer(affair, context={'request': request}).data,
+                status=status.HTTP_201_CREATED,
             )
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def get(self, request, affair_id=None):

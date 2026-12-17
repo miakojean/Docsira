@@ -2,11 +2,17 @@
   <section class="hireism-banner">
     <div class="banner-left">
       <h3 class="banner-heading">Bonjour {{ displayName }}</h3>
-      <p class="banner-desc">
-        Vous avez <strong>{{ completedDossiers }}</strong> dossier{{ completedDossiers > 1 ? 's' : '' }} terminé{{ completedDossiers > 1 ? 's' : '' }}
-        ({{ completedPercentage }}%) et <strong>{{ archivedDossiers }}</strong> archivé{{ archivedDossiers > 1 ? 's' : '' }} sur {{ totalDossiers }}.
-        Accédez directement à vos espaces de travail :
-      </p>
+      <div class="banner-desc">
+        <p class="banner-intro">Vous avez :</p>
+        <ul class="banner-stats-list">
+          <li>
+            <strong>{{ completedDossiers }}</strong> dossier{{ completedDossiers > 1 ? 's' : '' }} terminé{{ completedDossiers > 1 ? 's' : '' }}
+          </li>
+          <li>
+            <strong>{{ archivedDossiers }}</strong> dossier{{ archivedDossiers > 1 ? 's' : '' }} archivé{{ archivedDossiers > 1 ? 's' : '' }}
+          </li>
+        </ul>
+      </div>
 
       <nav class="banner-actions" data-tour="dashboard-cards" aria-label="Liens rapides DocSira">
         <button
@@ -116,6 +122,22 @@ const displayName = computed(() => props.userName?.trim() || 'Collaborateur');
   font-size: 0.84rem;
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.banner-intro {
+  margin: 0;
+}
+
+.banner-stats-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
 }
 
 .banner-desc strong {

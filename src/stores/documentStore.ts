@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { api } from "../services/api";
 
 export type SiraCategory =
+  | 'FICHE_RENSEIGNEMENT'
   | 'IDENTIFICATION'
   | 'CONSTITUTION'
   | 'PROCEDURES'

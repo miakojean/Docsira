@@ -129,6 +129,66 @@
               <p v-if="dossierStore.fieldErrors.type_affair" class="error-text">{{ dossierStore.fieldErrors.type_affair }}</p>
             </div>
 
+            <div class="field">
+              <label class="field-label" for="client-initial-doc-title">
+                Document de départ <span class="required-mark">*</span>
+              </label>
+
+              <input
+                id="client-initial-doc-title"
+                v-model="initialDocumentTitle"
+                type="text"
+                class="text-input"
+                placeholder="Fiche de renseignement"
+                maxlength="200"
+              />
+
+              <div
+                v-if="!initialDocument"
+                class="doc-dropzone"
+                :class="{ 'is-drag-over': isDragOver }"
+                @dragover.prevent="isDragOver = true"
+                @dragleave.prevent="isDragOver = false"
+                @drop.prevent="onDropFile"
+                @click="browseFile"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="dropzone-svg">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z" />
+                </svg>
+                <p class="dropzone-title">Téléverser la fiche de renseignement</p>
+                <p class="dropzone-sub">Glissez-déposez un fichier ou appuyez pour parcourir · PDF, Word ou Image (25 Mo max)</p>
+              </div>
+
+              <div v-else class="selected-doc-card">
+                <div class="doc-ext-badge">{{ getExt(initialDocument.name) }}</div>
+                <div class="doc-meta-copy">
+                  <span class="doc-file-name" :title="initialDocument.name">{{ initialDocument.name }}</span>
+                  <span class="doc-file-size">{{ formatBytes(initialDocument.size) }}</span>
+                </div>
+                <button type="button" class="change-btn" @click="browseFile">Changer</button>
+                <button
+                  type="button"
+                  class="remove-doc-btn"
+                  aria-label="Retirer le document"
+                  @click="clearInitialDocument"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <p v-if="documentError || dossierStore.fieldErrors.initial_document" class="error-text">
+                {{ documentError || dossierStore.fieldErrors.initial_document }}
+              </p>
+
+              <input
+                ref="fileInputRef"
+                type="file"
+                :accept="ALLOWED_DOCUMENT_ACCEPT"
+                class="hidden-input"
+                @change="onFileInputChange"
+              />
+            </div>
+
             <p v-if="dossierStore.errorMessage" class="error-text">{{ dossierStore.errorMessage }}</p>
           </form>
 
@@ -181,6 +241,10 @@ import { useClientDossierStore, type Dossier } from '../../stores/dossierStore';
 import { useClientStore, type ClientListItem } from '../../stores/clientStore';
 import { useAuthStore } from '../../stores/authStore';
 import { DOSSIER_TYPE_GROUPS, getDossierTypeLabel } from '../../helpers/dossierTypes';
+import {
+  ALLOWED_DOCUMENT_ACCEPT,
+  filterAllowedDocuments,
+} from '../../helpers/documentFormats';
 import editDossierModale from './editDossierModale.vue';
 import deleteModale from './deleteModale.vue';
 import LogoLoader from '../tools/LogoLoader.vue';
@@ -207,6 +271,11 @@ const title = ref('');
 const typeAffair = ref('CONSTITUTION');
 const clientSearch = ref('');
 const selectedClient = ref<ClientListItem | null>(null);
+const initialDocument = ref<File | null>(null);
+const initialDocumentTitle = ref('Fiche de renseignement');
+const documentError = ref('');
+const isDragOver = ref(false);
+const fileInputRef = ref<HTMLInputElement | null>(null);
 
 // Gestion modification / suppression
 const isEditOpen = ref(false);
@@ -239,14 +308,71 @@ const matchingClients = computed(() => {
 });
 
 const canSubmit = computed(() =>
-  !!selectedClient.value && title.value.trim().length > 0 && !!typeAffair.value && !dossierStore.isLoading
+  !!selectedClient.value &&
+  title.value.trim().length > 0 &&
+  !!typeAffair.value &&
+  !!initialDocument.value &&
+  !dossierStore.isLoading
 );
+
+function getExt(name: string): string {
+  const i = name.lastIndexOf('.');
+  return i === -1 ? 'DOC' : name.slice(i + 1).toUpperCase();
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'Ko', 'Mo', 'Go'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+}
+
+function applyPickedFile(file: File | undefined) {
+  if (!file) return;
+  const { valid, errorMessage } = filterAllowedDocuments([file]);
+  if (valid[0]) {
+    initialDocument.value = valid[0];
+    documentError.value = '';
+  } else {
+    documentError.value = errorMessage || 'Fichier invalide.';
+  }
+}
+
+function clearInitialDocument() {
+  initialDocument.value = null;
+  documentError.value = '';
+}
+
+function browseFile() {
+  if (fileInputRef.value) {
+    fileInputRef.value.value = '';
+    fileInputRef.value.click();
+  }
+}
+
+function onFileInputChange(event: Event) {
+  const target = event.target as HTMLInputElement;
+  const file = target.files?.[0];
+  target.value = '';
+  applyPickedFile(file);
+}
+
+function onDropFile(event: DragEvent) {
+  isDragOver.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  applyPickedFile(file);
+}
 
 function openAdd() {
   title.value = '';
   clientSearch.value = '';
   typeAffair.value = 'CONSTITUTION';
   selectedClient.value = props.client;
+  initialDocument.value = null;
+  initialDocumentTitle.value = 'Fiche de renseignement';
+  documentError.value = '';
+  isDragOver.value = false;
   dossierStore.errorMessage = '';
   dossierStore.fieldErrors = {};
   if (clientStore.clients.length === 0) clientStore.fetchClients();
@@ -279,12 +405,14 @@ async function confirmDelete() {
 }
 
 async function submit() {
-  if (!canSubmit.value || !selectedClient.value) return;
+  if (!canSubmit.value || !selectedClient.value || !initialDocument.value) return;
   const targetId = selectedClient.value.id;
   const ok = await dossierStore.addDossier({
     title: title.value.trim(),
     client_id: targetId,
     type_affair: typeAffair.value,
+    initial_document: initialDocument.value,
+    initial_document_title: initialDocumentTitle.value.trim() || 'Fiche de renseignement',
   });
   if (ok) {
     // Si le dossier est rattaché à un autre client, on rafraîchit la liste du client courant
@@ -403,6 +531,98 @@ onUnmounted(() => { document.body.style.overflow = ''; });
 .state-text { text-align: center; color: #9ca3af; font-size: 0.9rem; padding: 2rem 0; margin: 0; }
 .state-text.small { padding: 0.5rem 0; font-size: 0.82rem; }
 .error-text { margin: 0; font-size: 0.8rem; color: #dc2626; }
+
+.required-mark { color: #ef4444; }
+.doc-dropzone {
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 0.9rem;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.doc-dropzone:hover,
+.doc-dropzone.is-drag-over {
+  border-color: var(--primary-color, #2563eb);
+  background: #eff6ff;
+}
+.dropzone-svg {
+  width: 1.65rem;
+  height: 1.65rem;
+  color: var(--primary-color, #2563eb);
+}
+.dropzone-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+.dropzone-sub {
+  margin: 0;
+  font-size: 0.73rem;
+  color: #64748b;
+}
+.selected-doc-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #bfdbfe;
+  background: #f8faff;
+  border-radius: 10px;
+}
+.doc-ext-badge {
+  min-width: 2.2rem;
+  height: 2.2rem;
+  padding: 0 0.35rem;
+  border-radius: 8px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.66rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.doc-meta-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.doc-file-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.doc-file-size {
+  font-size: 0.73rem;
+  color: #64748b;
+}
+.remove-doc-btn {
+  background: none;
+  border: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0.15rem 0.3rem;
+}
+.remove-doc-btn:hover {
+  color: #dc2626;
+}
+.hidden-input {
+  display: none;
+}
 
 .dossier-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .dossier-item {
